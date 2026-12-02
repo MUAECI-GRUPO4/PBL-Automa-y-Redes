@@ -1,0 +1,290 @@
+FUNCTION_BLOCK "FB_Telemetria"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// la pasarela pide direcciones y periodos por udp y este bloque manda los valores. solo lee
+// peticion: 'PS' 1 n, n veces id(1) area(1) bd(2) byte(2) bit(1) longitud(1) periodo_ms(2)
+// datos:    'PD' 1 0 secuencia(4) marca_ms(8) n(2), n veces id(1) error(1) longitud(1) valor
+   VAR_INPUT
+      Ip_pasarela : Array[1..4] of Byte := [172, 21, 0, 200];
+      Puerto : UInt := 5000;
+   END_VAR
+
+   VAR_OUTPUT
+      Conectado : Bool;
+      Activas : Int;
+      Peticiones : UDInt;
+      Rechazadas : UDInt;
+      Enviados : UDInt;
+      Errores_lectura : UDInt;
+      Estado_tcon : Word;
+      Estado_tusend : Word;
+      Estado_turcv : Word;
+   END_VAR
+
+   VAR
+      Activo : Array[0..255] of Bool;
+      Area : Array[0..255] of Byte;
+      Bd : Array[0..255] of UInt;
+      Direccion : Array[0..255] of UInt;
+      Numero_bit : Array[0..255] of USInt;
+      Longitud : Array[0..255] of USInt;
+      Periodo : Array[0..255] of DInt;
+      Ultimo : Array[0..255] of DInt;
+      Renovado : Array[0..255] of DInt;
+      Siguiente : Int;
+      Secuencia : UDInt;
+      Enviando : Bool;
+      Lanza_conexion : Bool;
+      Lanza_envio : Bool;
+      Recibido : Array[0..1439] of Byte;
+      Datagrama : Array[0..1439] of Byte;
+      Largo : UDInt;
+      Conexion : TCON_IP_v4;
+      Destino : TADDR_Param;
+      Origen : TADDR_Param;
+      Cliente_con : TCON;
+      Cliente_envio : TUSEND;
+      Cliente_recibe : TURCV;
+      Espera_conexion : TON_TIME;
+      Espera_envio : TON_TIME;
+   END_VAR
+
+   VAR_TEMP
+      ahora : DInt;
+      i : Int;
+      k : Int;
+      ranura : Int;
+      base : Int;
+      cuantas : Int;
+      pos : Int;
+      metidas : Int;
+      bytes_valor : Int;
+      dato_area : Byte;
+      dato_bd : UInt;
+      dato_dir : UInt;
+      dato_bit : USInt;
+      dato_len : USInt;
+      dato_periodo : DInt;
+      rx_nuevo : Bool;
+      rx_error : Bool;
+      rx_ocupado : Bool;
+      rx_largo : UDInt;
+      fallo : Word;
+      w : Word;
+      d : DWord;
+      l : LWord;
+      reloj : DTL;
+      anio : LInt;
+      mes : LInt;
+      dia : LInt;
+      era : LInt;
+      ano_era : LInt;
+      dia_ano : LInt;
+      dias : LInt;
+      marca : LInt;
+      resultado : Int;
+   END_VAR
+
+BEGIN
+   #ahora := TIME_TO_DINT(TIME_TCK());
+
+   // conexion udp, reintento cada segundo
+   #Conexion.InterfaceId := "Local~Interfaz_PROFINET_1";
+   #Conexion.ID := 16#0001;
+   #Conexion.ConnectionType := 16#13;
+   #Conexion.ActiveEstablished := FALSE;
+   #Conexion.RemoteAddress.ADDR := #Ip_pasarela;
+   #Conexion.RemotePort := #Puerto;
+   #Conexion.LocalPort := #Puerto;
+   FOR #i := 1 TO 4 DO
+      #Destino.REM_IP_ADDR[#i] := #Ip_pasarela[#i];
+   END_FOR;
+   #Destino.REM_PORT_NR := #Puerto;
+   #Destino.RESERVED := 0;
+   #Espera_conexion(IN := NOT #Conectado AND NOT #Cliente_con.BUSY, PT := T#1s);
+   #Lanza_conexion := #Espera_conexion.Q;
+   #Cliente_con(REQ := #Lanza_conexion, ID := #Conexion.ID, CONNECT := #Conexion, STATUS => #Estado_tcon);
+   IF #Cliente_con.DONE THEN
+      #Conectado := TRUE;
+   END_IF;
+
+   // peticiones: solo de la ip de la pasarela
+   #Cliente_recibe(EN_R := #Conectado, ID := #Conexion.ID, LEN := 0, DATA := #Recibido, ADDR := #Origen,
+                   NDR => #rx_nuevo, BUSY => #rx_ocupado, ERROR => #rx_error, STATUS => #Estado_turcv,
+                   RCVD_LEN => #rx_largo);
+   IF #rx_nuevo THEN
+      IF #Origen.REM_IP_ADDR[1] = #Ip_pasarela[1] AND #Origen.REM_IP_ADDR[2] = #Ip_pasarela[2]
+         AND #Origen.REM_IP_ADDR[3] = #Ip_pasarela[3] AND #Origen.REM_IP_ADDR[4] = #Ip_pasarela[4]
+         AND #rx_largo >= 4 AND #Recibido[0] = 16#50 AND #Recibido[1] = 16#53 AND #Recibido[2] = 1 THEN
+         #cuantas := BYTE_TO_INT(#Recibido[3]);
+         FOR #k := 0 TO #cuantas - 1 DO
+            #base := 4 + 10 * #k;
+            IF #base + 10 > UDINT_TO_INT(#rx_largo) THEN
+               EXIT;
+            END_IF;
+            #ranura := BYTE_TO_INT(#Recibido[#base]);
+            #dato_area := #Recibido[#base + 1];
+            #dato_bd := INT_TO_UINT(BYTE_TO_INT(#Recibido[#base + 2])) * 256 + BYTE_TO_UINT(#Recibido[#base + 3]);
+            #dato_dir := INT_TO_UINT(BYTE_TO_INT(#Recibido[#base + 4])) * 256 + BYTE_TO_UINT(#Recibido[#base + 5]);
+            #dato_bit := BYTE_TO_USINT(#Recibido[#base + 6]);
+            #dato_len := BYTE_TO_USINT(#Recibido[#base + 7]);
+            #dato_periodo := BYTE_TO_DINT(#Recibido[#base + 8]) * 256 + BYTE_TO_DINT(#Recibido[#base + 9]);
+            IF (#dato_area = 16#81 OR #dato_area = 16#82 OR #dato_area = 16#83 OR #dato_area = 16#84)
+               AND #dato_bit <= 7 AND (#dato_len <= 2 OR #dato_len = 4 OR #dato_len = 8) THEN
+               // peticion nueva o cambiada: se manda ya
+               IF NOT #Activo[#ranura] OR #Area[#ranura] <> #dato_area OR #Bd[#ranura] <> #dato_bd
+                  OR #Direccion[#ranura] <> #dato_dir OR #Numero_bit[#ranura] <> #dato_bit
+                  OR #Longitud[#ranura] <> #dato_len OR #Periodo[#ranura] <> #dato_periodo THEN
+                  #Ultimo[#ranura] := #ahora - #dato_periodo;
+               END_IF;
+               #Activo[#ranura] := TRUE;
+               #Area[#ranura] := #dato_area;
+               #Bd[#ranura] := #dato_bd;
+               #Direccion[#ranura] := #dato_dir;
+               #Numero_bit[#ranura] := #dato_bit;
+               #Longitud[#ranura] := #dato_len;
+               #Periodo[#ranura] := #dato_periodo;
+               #Renovado[#ranura] := #ahora;
+               #Peticiones := #Peticiones + 1;
+            ELSE
+               #Rechazadas := #Rechazadas + 1;
+            END_IF;
+         END_FOR;
+      ELSE
+         #Rechazadas := #Rechazadas + 1;
+      END_IF;
+   END_IF;
+
+   // las peticiones sin renovar caducan a los 6 s
+   #Activas := 0;
+   FOR #i := 0 TO 255 DO
+      IF #Activo[#i] AND #ahora - #Renovado[#i] > 6000 THEN
+         #Activo[#i] := FALSE;
+      END_IF;
+      IF #Activo[#i] THEN
+         #Activas := #Activas + 1;
+      END_IF;
+   END_FOR;
+
+   // un datagrama con todo lo que toca; lo que no cabe sale en el siguiente
+   IF #Conectado AND NOT #Enviando THEN
+      #pos := 18;
+      #metidas := 0;
+      FOR #k := 0 TO 255 DO
+         #ranura := (#Siguiente + #k) MOD 256;
+         IF #Activo[#ranura] AND #ahora - #Ultimo[#ranura] >= #Periodo[#ranura] THEN
+            #bytes_valor := USINT_TO_INT(#Longitud[#ranura]);
+            IF #bytes_valor = 0 THEN
+               #bytes_valor := 1;
+            END_IF;
+            IF #pos + 3 + #bytes_valor > 1440 THEN
+               EXIT;
+            END_IF;
+            // get_err_id activa el tratamiento local: una direccion mala no para la cpu
+            #fallo := GET_ERR_ID();
+            IF #Longitud[#ranura] = 0 THEN
+               IF PEEK_BOOL(area := #Area[#ranura], dbNumber := UINT_TO_INT(#Bd[#ranura]),
+                            byteOffset := UINT_TO_INT(#Direccion[#ranura]), bitOffset := USINT_TO_INT(#Numero_bit[#ranura])) THEN
+                  #Datagrama[#pos + 3] := 1;
+               ELSE
+                  #Datagrama[#pos + 3] := 0;
+               END_IF;
+            ELSE
+               FOR #i := 0 TO #bytes_valor - 1 DO
+                  #Datagrama[#pos + 3 + #i] := PEEK(area := #Area[#ranura], dbNumber := UINT_TO_INT(#Bd[#ranura]),
+                                                   byteOffset := UINT_TO_INT(#Direccion[#ranura]) + #i);
+               END_FOR;
+            END_IF;
+            #fallo := GET_ERR_ID();
+            #Datagrama[#pos] := INT_TO_BYTE(#ranura);
+            #Datagrama[#pos + 1] := 0;
+            IF #fallo <> 16#0000 THEN
+               #Datagrama[#pos + 1] := 1;
+               #Errores_lectura := #Errores_lectura + 1;
+            END_IF;
+            #Datagrama[#pos + 2] := INT_TO_BYTE(#bytes_valor);
+            #pos := #pos + 3 + #bytes_valor;
+            #metidas := #metidas + 1;
+            // ritmo fijo; si va muy atrasado se recoloca
+            #Ultimo[#ranura] := #Ultimo[#ranura] + #Periodo[#ranura];
+            IF #ahora - #Ultimo[#ranura] >= #Periodo[#ranura] THEN
+               #Ultimo[#ranura] := #ahora;
+            END_IF;
+         END_IF;
+      END_FOR;
+      #Siguiente := (#Siguiente + #k) MOD 256;
+
+      IF #metidas > 0 THEN
+         // marca de tiempo utc en ms desde 1970
+         #resultado := RD_SYS_T(OUT => #reloj);
+         #anio := UINT_TO_LINT(#reloj.YEAR);
+         #mes := USINT_TO_LINT(#reloj.MONTH);
+         #dia := USINT_TO_LINT(#reloj.DAY);
+         IF #mes <= 2 THEN
+            #anio := #anio - 1;
+         END_IF;
+         #era := #anio / 400;
+         #ano_era := #anio - #era * 400;
+         #dia_ano := (153 * ((#mes + 9) MOD 12) + 2) / 5 + #dia - 1;
+         #dias := #era * 146097 + #ano_era * 365 + #ano_era / 4 - #ano_era / 100 + #dia_ano - 719468;
+         #marca := ((#dias * 86400 + USINT_TO_LINT(#reloj.HOUR) * 3600 + USINT_TO_LINT(#reloj.MINUTE) * 60
+                    + USINT_TO_LINT(#reloj.SECOND)) * 1000) + UDINT_TO_LINT(#reloj.NANOSECOND) / 1000000;
+         #Datagrama[0] := 16#50;
+         #Datagrama[1] := 16#44;
+         #Datagrama[2] := 1;
+         #Datagrama[3] := 0;
+         #d := UDINT_TO_DWORD(#Secuencia);
+         #Datagrama[4] := #d.%B3;
+         #Datagrama[5] := #d.%B2;
+         #Datagrama[6] := #d.%B1;
+         #Datagrama[7] := #d.%B0;
+         #l := LINT_TO_LWORD(#marca);
+         #Datagrama[8] := #l.%B7;
+         #Datagrama[9] := #l.%B6;
+         #Datagrama[10] := #l.%B5;
+         #Datagrama[11] := #l.%B4;
+         #Datagrama[12] := #l.%B3;
+         #Datagrama[13] := #l.%B2;
+         #Datagrama[14] := #l.%B1;
+         #Datagrama[15] := #l.%B0;
+         #w := INT_TO_WORD(#metidas);
+         #Datagrama[16] := #w.%B1;
+         #Datagrama[17] := #w.%B0;
+         #Largo := INT_TO_UDINT(#pos);
+         #Secuencia := #Secuencia + 1;
+         #Lanza_envio := TRUE;
+         #Enviando := TRUE;
+      END_IF;
+   END_IF;
+
+   #Cliente_envio(REQ := #Lanza_envio, ID := #Conexion.ID, LEN := #Largo, DATA := #Datagrama, ADDR := #Destino,
+                  STATUS => #Estado_tusend);
+   #Espera_envio(IN := #Enviando AND NOT #Lanza_envio, PT := T#1s);
+   #Lanza_envio := FALSE;
+   IF #Enviando THEN
+      IF #Cliente_envio.DONE THEN
+         #Enviados := #Enviados + 1;
+         #Enviando := FALSE;
+      ELSIF #Cliente_envio.ERROR OR #Espera_envio.Q THEN
+         #Enviando := FALSE;
+         #Conectado := FALSE;
+      END_IF;
+   END_IF;
+END_FUNCTION_BLOCK
+
+DATA_BLOCK "DB_Telemetria"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_Telemetria"
+
+BEGIN
+
+END_DATA_BLOCK
+
+ORGANIZATION_BLOCK "OB_Telemetria"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+BEGIN
+   "DB_Telemetria"();
+END_ORGANIZATION_BLOCK
