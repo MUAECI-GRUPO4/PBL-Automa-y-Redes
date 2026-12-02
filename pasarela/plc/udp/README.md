@@ -1,5 +1,7 @@
 # Lado PLC: envío UDP a la pasarela (tarea 2.4)
 
+> **Nota (02/12):** en `PLC_Out` se ha desplegado como alternativa la versión dinámica por suscripción HTTPS + UDP en [`../telemetria/`](../telemetria/README.md) (documentada en [`docs/informe_telemetria_udp.pdf`](../../docs/informe_telemetria_udp.pdf)).
+
 Cada PLC de la maqueta (Cámara = 1, BackCover = 2, Prensa = 3, Out = 4; el Escritor no) manda por UDP **todas** sus variables cada 100 ms. Formato del datagrama: [`docs/contratos.md`](../../docs/contratos.md) y [`docs/diagramas/datagrama-udp.svg`](../../docs/diagramas/datagrama-udp.svg).
 
 ## Qué hay aquí
