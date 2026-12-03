@@ -1,0 +1,1 @@
+Haz el cierre de contexto de esta sesión: lee `contexto/comun/cierre.md` y sigue sus pasos con lo que se hizo y aprendió en esta conversación. Escribe los cambios en `contexto/`, muéstrame el `git diff` de esa carpeta y no hagas commit hasta que te lo diga.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Mantiene contexto/comun/ idéntico en los dos repos del grupo.
-# Uso:  tools/sync-contexto.sh <ruta-del-otro-clon>           copia contexto/comun de ESTE repo al otro
+# Uso:  tools/sync-contexto.sh <ruta-del-otro-clon>           copia contexto/comun de ESTE repo al otro (sobrescribe)
 #       tools/sync-contexto.sh --check <ruta-del-otro-clon>   solo compara (sale 1 si difieren)
-# La copia canónica es la de PBL-Vision-Robotica-y-Redes: se edita allí y se sincroniza al otro repo.
+# Se edita en el repo donde se trabaja y se copia al otro; hacer pull del otro clon antes (se sobrescribe entero).
 set -euo pipefail
 modo=copiar
 if [ "${1:-}" = "--check" ]; then modo=comprobar; shift; fi

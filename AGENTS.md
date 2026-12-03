@@ -15,7 +15,7 @@ Contexto compartido para cualquier asistente de IA (y para las personas). Si ere
 6. **No edites el código de otro compañero.** Las aplicaciones de Cámara, BackCover y Press son de sus autores: cambios mínimos y aislados, en un bloque propio aparte; antes de tocar un PLC, exportar la versión viva (las fuentes del repo pueden estar desfasadas).
 7. SCL: comentarios sin tildes ni eñes, en minúsculas y solo en zonas clave (TIA se rompe con tildes).
 8. Cambios mínimos; di siempre qué probaste y qué no. Todo lo de TIA falta por **descargar al PLC y probar en máquina**: no lo des por probado.
-9. Al acabar con algo duradero, actualiza `contexto/` **en el mismo PR** (ver `contexto/comun/como-usar-ia.md`). No edites `contexto/comun/` en este repo solo: va igual en los dos.
+9. **Cierre obligatorio, sin que te lo pidan:** al terminar cada tarea o sesión, actualiza `contexto/` siguiendo `contexto/comun/cierre.md` (decisiones, trampas, estado, bitácora) en el mismo commit que el código, y acaba tu respuesta con «Contexto actualizado: <ficheros>» o «Sin cambios de contexto». `contexto/comun/` se puede ampliar, pero se sincroniza con el otro repo (`tools/sync-contexto.sh`).
 
 ## Qué leer según la tarea
 | Tarea | Lee |
@@ -26,6 +26,7 @@ Contexto compartido para cualquier asistente de IA (y para las personas). Si ere
 | Por qué se hizo así | `contexto/decisiones.md` |
 | Escribir documentos o código (SCL, HMI) | `contexto/comun/estilo.md` |
 | Siglas | `contexto/comun/glosario.md` |
+| Al terminar cualquier tarea | `contexto/comun/cierre.md` (o `/cierre` en Claude Code) |
 | Retomar el trabajo de otra persona | `contexto/bitacora/` (las notas más recientes) |
 | Librería de estación | `CPLabCore/README.md`, `CPLabCore/LEEME_tecnico.md` |
 | Pasarela, datagrama UDP, InfluxDB | `pasarela/README.md`, `pasarela/docs/contratos.md` |
