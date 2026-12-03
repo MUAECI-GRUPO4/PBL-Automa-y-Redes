@@ -1,0 +1,22 @@
+name: contexto-comun
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  comparar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comparar contexto/comun con el del repo hermano
+        env:
+          OTRO: ${{ github.event.repository.name == 'PBL-Vision-Robotica-y-Redes' && 'PBL-Automa-y-Redes' || 'PBL-Vision-Robotica-y-Redes' }}
+        run: |
+          git clone --depth 1 "https://github.com/MUAECI-GRUPO4/$OTRO.git" /tmp/otro
+          if ! diff -r contexto/comun /tmp/otro/contexto/comun; then
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::warning::contexto/comun difiere de main de $OTRO: abre el PR equivalente allí (tools/sync-contexto.sh)"
+            else
+              echo "::error::contexto/comun difiere de main de $OTRO"; exit 1
+            fi
+          fi
