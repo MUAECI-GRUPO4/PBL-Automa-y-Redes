@@ -1,0 +1,36 @@
+# Variables recomendadas por DL para PLC_Out (pasarela/plc/telemetria/variables_out.md). Nombre=periodo_ms
+# E/S fisicas: un byte = 8 senales (se publica el byte entero como entero)
+IB0=100
+IB1=100
+IB42=100
+QB0=100
+QB1=100
+# Secuencias
+DB_App_out.Etapa_app=100
+DB_App_out.Posicion_objetivo=100
+Est_DB_Gestor.Etapa_gestion=100
+Est_DB_Gestor.FB3_Cinta_Instance.Etapa_cinta=100
+Est_DB_Gestor.FB4_RFID_Instance.Etapa_rfid=100
+# Estado y alarmas
+Est_DB_Gestor.Estado_Estacion.Modo_auto=200
+Est_DB_Gestor.Estado_Estacion.Ciclo_auto_activo=200
+Est_DB_Gestor.Estado_Estacion.Ciclo_manual_activo=200
+Est_DB_Gestor.Estado_Estacion.Emergencia=200
+Est_DB_Gestor.Estado_Estacion.Rearme_requerido=200
+Est_DB_Gestor.Estado_Estacion.Rearme_requerido_gestion=200
+Est_DB_Gestor.Estado_Estacion.Marcha_permitida=200
+Est_DB_Gestor.Estado_Estacion.Estacion_cond_iniciales=200
+Est_DB_Gestor.Estado_Estacion.Palet_en_posicion=200
+Est_DB_Gestor.Estado_Estacion.Palet_en_estacion=200
+Est_DB_Gestor.Estado_Estacion.Rfid_error=200
+Est_DB_Gestor.Estado_Estacion.Rfid_codigo_error=200
+DB_App_out.App_rearme_requerido=200
+DB_App_out.Pieza_en_garra=200
+DB_App_out.Recuperando=200
+Est_DB_Gestor.FB3_Cinta_Instance.Aviso_lento=200
+# Produccion
+DB_App_out.Out_hora_fin=500
+DB_App_out.Calidad_final=500
+DB_App_out.Almacen_destino=500
+DB_App_out.Incompleta=500
+Est_DB_Gestor.FB3_Cinta_Instance.Palets_en_cinta=500

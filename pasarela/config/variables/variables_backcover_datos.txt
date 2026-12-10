@@ -1,0 +1,62 @@
+# PLC_BackCover (172.21.6.1): variables del DB_Telemetria_Datos (DB910, NO optimizado).
+# Necesita cargada la fuente D:\AUTOMA\CPLabCore_BackCover\Telemetria_Datos_Back.scl (DB910).
+# Formato:  alias = direccion = periodo_ms    (alias = nombre de la senal en MQTT/InfluxDB/Grafana)
+# Uso:      python puente_mqtt.py --plc 172.21.6.1 --estacion backcover --plc-id 2 --subs variables_backcover_datos.txt
+#
+# Periodos (D4):
+#   100 ms  estados, etapas y E/S: un cilindro tarda ~0,5-1 s en hacer su recorrido; con 100 ms se ve cada paso.
+#   200 ms  alarmas: un operario no distingue menos, y cambian poco.
+#   500 ms  contadores, tiempos e id de palet: cambian una vez por palet (cada 10-20 s).
+# El PLC manda cada variable con su periodo aunque no cambie; la pasarela solo publica los cambios.
+# --tiempo-max (1000 ms por defecto) debe ser mayor que el periodo mas largo (500 ms).
+
+# ---- bloque comun (igual en las 4 estaciones) ----
+estado/app_inicio           = DB910.DBX0.0       = 100
+estado/app_en_reposo        = DB910.DBX0.1       = 100
+estado/app_terminada        = DB910.DBX0.2       = 100
+estado/app_alarma           = DB910.DBX0.3       = 100
+estado/app_rearme_requerido = DB910.DBX0.4       = 100
+estado/emergencia           = DB910.DBX0.5       = 100
+estado/inhibir_cinta        = DB910.DBX0.6       = 100
+estado/palet_en_estacion    = DB910.DBX0.7       = 100
+estado/ciclo_auto_activo    = DB910.DBX1.0       = 100
+estado/manual_activo        = DB910.DBX1.1       = 100
+estado/modo_auto            = DB910.DBX1.2       = 200
+estado/hay_alarma           = DB910.DBX1.3       = 200
+estado/rfid_error           = DB910.DBX1.4       = 200
+estado/estado_general       = DB910.DBW2:int     = 100
+estado/etapa_gestion        = DB910.DBW4:int     = 100
+estado/etapa_app            = DB910.DBW6:int     = 100
+estado/etapa_cinta          = DB910.DBW8:int     = 100
+palet/id                    = DB910.DBW10:int    = 500
+alarmas/palabra             = DB910.DBW12        = 200
+alarmas/prioritaria         = DB910.DBW14:int    = 200
+alarmas/n                   = DB910.DBW16:int    = 200
+palet/id_ultimo             = DB910.DBW18:int    = 500
+proceso/t_ciclo_ms          = DB910.DBD20:dint   = 500
+proceso/t_estancia_ms       = DB910.DBD24:dint   = 500
+proceso/cnt_total           = DB910.DBD28:dint   = 500
+proceso/cnt_ok              = DB910.DBD32:dint   = 500
+proceso/cnt_nok             = DB910.DBD36:dint   = 500
+proceso/cnt_emergencias     = DB910.DBD40:dint   = 500
+
+# ---- especificas de BackCover ----
+es/cilindro_arriba          = DB910.DBX48.0      = 100
+es/cilindro_abajo           = DB910.DBX48.1      = 100
+es/separador_cerrado        = DB910.DBX48.2      = 100
+es/separador_abierto        = DB910.DBX48.3      = 100
+es/hay_tapas                = DB910.DBX48.4      = 100
+es/hay_cubierta_front       = DB910.DBX48.6      = 100
+es/hay_cubierta_back        = DB910.DBX48.7      = 100
+es/subir_cilindro           = DB910.DBX49.0      = 100
+es/bajar_cilindro           = DB910.DBX49.1      = 100
+es/cerrar_separador         = DB910.DBX49.2      = 100
+es/abrir_separador          = DB910.DBX49.3      = 100
+es/freno_abierto            = DB910.DBX49.4      = 100
+palet/tapa_requerida        = DB910.DBX50.0      = 200
+palet/tapa_colocada         = DB910.DBX50.1      = 200
+palet/falta_stock           = DB910.DBX50.2      = 200
+alarmas/almacen_vacio       = DB910.DBX50.3      = 200
+alarmas/tapa_no_cayo        = DB910.DBX50.4      = 200
+alarmas/atasco              = DB910.DBX50.5      = 200
+proceso/cnt_sin_tapa        = DB910.DBD52:dint   = 500

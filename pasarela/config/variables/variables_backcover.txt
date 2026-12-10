@@ -1,0 +1,33 @@
+# PLC_BackCover (172.21.6.1) para puente_mqtt.py --subs. Nombre=periodo_ms
+#
+# 1) E/S fisicas: direcciones directas, funcionan sin catalogo y sin tocar ningun DB.
+#    Est_FB_App_Back.scl las pone en I0/Q0 y FB_App_BackCover.scl (la antigua) en I60/Q60.
+#    Se piden las dos: la que no exista llegara con error de lectura (calidad BAD) y asi se ve cual es.
+#    I0.0 cilindro arriba, .1 abajo, .2 separador cerrado, .3 abierto, .4 hay tapas (1 = hay), .6 cubierta front, .7 back
+#    Q0.0 subir cilindro, .1 bajar, .2 cerrar separador, .3 abrir, .4 freno abierto
+IB0=100
+QB0=100
+IB60=100
+QB60=100
+#
+# 2) Resumen de la estacion (DB_HMI_Back): solo funciona si DB_HMI_Back (y por tanto FB_HMI_Back) esta
+#    SIN acceso optimizado y accesible por el servidor web. Quitar el # cuando este hecho.
+# DB_HMI_Back.Estado_general=200
+# DB_HMI_Back.Modo=200
+# DB_HMI_Back.Etapa_gestion=100
+# DB_HMI_Back.Etapa_app=100
+# DB_HMI_Back.Etapa_cinta=100
+# DB_HMI_Back.Etapa_rfid=100
+# DB_HMI_Back.Rfid_codigo_error=200
+# DB_HMI_Back.Alarmas=200
+# DB_HMI_Back.Alarmas_sin_ack=200
+# DB_HMI_Back.Alarma_prioritaria=200
+# DB_HMI_Back.N_alarmas=200
+# DB_HMI_Back.Cnt_total=500
+# DB_HMI_Back.Cnt_ok=500
+# DB_HMI_Back.Cnt_falta=500
+# DB_HMI_Back.Cnt_sin_tapa=500
+# DB_HMI_Back.Cnt_emergencias=500
+# DB_HMI_Back.T_ultimo_ciclo_ms=500
+# DB_HMI_Manual_Back.Manual_activo=200
+# DB_HMI_Manual_Back.Motivo_bloqueo=200
