@@ -1,0 +1,43 @@
+# Tabla Modbus de la pasarela (salida 2.7). Formato y reglas en docs/salida_modbus.md.
+# Generada a partir de config/variables/ con el mismo path que pone la entrada (puente_nucleo.path_de).
+# El diagrama docs/diagramas/mapa_modbus.svg sale de este fichero: python tools/modbus/diagrama_mapa.py
+#
+# path: señal del núcleo · tipo: bool, int16, int32 o float32
+# direccion: bit (bool; FC01/FC02) o primer registro (resto; FC03/FC04). Bits y registros son espacios distintos.
+# estado, bit: registro y bit de la calidad (1 = GOOD). Un registro de estado por estación, 16 señales cada uno.
+# Reparto por estación: valores desde 1000 * plc_id, estado desde 1000 * plc_id + 900.
+# Tipos POR CONFIRMAR con el PLC: los bytes de E/S (IB, QB) y las etapas como int16; out_hora_fin como int32.
+path,tipo,direccion,estado,bit
+cplab/backcover/db8/dbb0,int16,2000,2900,0
+cplab/backcover/db8/dbb2,int16,2001,2900,1
+cplab/out/ib0,int16,4000,4900,0
+cplab/out/ib1,int16,4001,4900,1
+cplab/out/ib42,int16,4002,4900,2
+cplab/out/qb0,int16,4003,4900,3
+cplab/out/qb1,int16,4004,4900,4
+cplab/out/db_app_out/etapa_app,int16,4005,4900,5
+cplab/out/db_app_out/posicion_objetivo,int16,4006,4900,6
+cplab/out/est_db_gestor/etapa_gestion,int16,4007,4900,7
+cplab/out/est_db_gestor/fb3_cinta_instance/etapa_cinta,int16,4008,4900,8
+cplab/out/est_db_gestor/fb4_rfid_instance/etapa_rfid,int16,4009,4900,9
+cplab/out/est_db_gestor/estado_estacion/modo_auto,bool,4000,4900,10
+cplab/out/est_db_gestor/estado_estacion/ciclo_auto_activo,bool,4001,4900,11
+cplab/out/est_db_gestor/estado_estacion/ciclo_manual_activo,bool,4002,4900,12
+cplab/out/est_db_gestor/estado_estacion/emergencia,bool,4003,4900,13
+cplab/out/est_db_gestor/estado_estacion/rearme_requerido,bool,4004,4900,14
+cplab/out/est_db_gestor/estado_estacion/rearme_requerido_gestion,bool,4005,4900,15
+cplab/out/est_db_gestor/estado_estacion/marcha_permitida,bool,4006,4901,0
+cplab/out/est_db_gestor/estado_estacion/estacion_cond_iniciales,bool,4007,4901,1
+cplab/out/est_db_gestor/estado_estacion/palet_en_posicion,bool,4008,4901,2
+cplab/out/est_db_gestor/estado_estacion/palet_en_estacion,bool,4009,4901,3
+cplab/out/est_db_gestor/estado_estacion/rfid_error,bool,4010,4901,4
+cplab/out/est_db_gestor/estado_estacion/rfid_codigo_error,int16,4010,4901,5
+cplab/out/db_app_out/app_rearme_requerido,bool,4011,4901,6
+cplab/out/db_app_out/pieza_en_garra,bool,4012,4901,7
+cplab/out/db_app_out/recuperando,bool,4013,4901,8
+cplab/out/est_db_gestor/fb3_cinta_instance/aviso_lento,bool,4014,4901,9
+cplab/out/db_app_out/out_hora_fin,int32,4011,4901,10
+cplab/out/db_app_out/calidad_final,int16,4013,4901,11
+cplab/out/db_app_out/almacen_destino,int16,4014,4901,12
+cplab/out/db_app_out/incompleta,bool,4015,4901,13
+cplab/out/est_db_gestor/fb3_cinta_instance/palets_en_cinta,int16,4015,4901,14
