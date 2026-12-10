@@ -1,0 +1,214 @@
+# Sistema completo del PBL 2 en un solo proyecto de Compose (diseño "monolito": una pasarela con todo dentro).
+#
+#   red OT (interna)                       red IT
+#   plc-sim-* ──UDP 5000──► pasarela ──┬──► mosquitto ──► alimentador ──► influxdb ──► grafana
+#   10.250.0.11..14         10.250.0.200├──► OPC UA 4840 ┐
+#                                       └──► Modbus 502  ┴─ publicados en IP_PUBLICADA para los clientes IT
+#
+# Uso: bash preparar.sh && docker compose up -d --build      Instrucciones completas en README.md.
+# Las claves vienen de .env (no se versiona); si falta una, Compose se detiene con el nombre de la que falta.
+
+name: pbl2
+
+x-comun: &comun
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+# Una sola imagen para los programas Python. La construye el servicio pasarela; los demás la reutilizan
+# (pull_policy never: no se busca en Docker Hub).
+x-imagen: &imagen
+  image: pbl2-pasarela:${VERSION:-dev}
+  pull_policy: never
+
+x-plc-sim: &plc-sim
+  <<: [*comun, *imagen]
+  profiles: [simulacion]
+  command: ["python", "tools/simulador_plc.py"]
+  volumes:
+    - "./config:/config:ro"
+
+services:
+  # ------------------------------------------------------------------ campo (OT)
+  # PLC simulados con el protocolo de FB_Telemetria. Para la maqueta real se quita el perfil "simulacion"
+  # (COMPOSE_PROFILES en .env) y se cambia config/plcs.csv. Nada más (A2).
+  plc-sim-camara:
+    <<: *plc-sim
+    environment: {SIM_VARIABLES: /config/variables/sim_camara.txt, SIM_PASARELA: "10.250.0.200:5000",
+                  SIM_PERDIDAS: "${SIM_PERDIDAS:-0}", SIM_DUPLICADOS: "${SIM_DUPLICADOS:-0}",
+                  SIM_DESORDEN: "${SIM_DESORDEN:-0}"}
+    networks: {ot: {ipv4_address: 10.250.0.11}}
+  plc-sim-backcover:
+    <<: *plc-sim
+    environment: {SIM_VARIABLES: /config/variables/sim_backcover.txt, SIM_PASARELA: "10.250.0.200:5000",
+                  SIM_PERDIDAS: "${SIM_PERDIDAS:-0}", SIM_DUPLICADOS: "${SIM_DUPLICADOS:-0}",
+                  SIM_DESORDEN: "${SIM_DESORDEN:-0}"}
+    networks: {ot: {ipv4_address: 10.250.0.12}}
+  plc-sim-prensa:
+    <<: *plc-sim
+    environment: {SIM_VARIABLES: /config/variables/sim_prensa.txt, SIM_PASARELA: "10.250.0.200:5000",
+                  SIM_PERDIDAS: "${SIM_PERDIDAS:-0}", SIM_DUPLICADOS: "${SIM_DUPLICADOS:-0}",
+                  SIM_DESORDEN: "${SIM_DESORDEN:-0}"}
+    networks: {ot: {ipv4_address: 10.250.0.13}}
+  plc-sim-out:
+    <<: *plc-sim
+    environment: {SIM_VARIABLES: /config/variables/sim_out.txt, SIM_PASARELA: "10.250.0.200:5000",
+                  SIM_PERDIDAS: "${SIM_PERDIDAS:-0}", SIM_DUPLICADOS: "${SIM_DUPLICADOS:-0}",
+                  SIM_DESORDEN: "${SIM_DESORDEN:-0}"}
+    networks: {ot: {ipv4_address: 10.250.0.14}}
+
+  # ------------------------------------------------------------------ pasarela (frontera OT/IT)
+  pasarela:
+    <<: [*comun, *imagen]
+    build: ..
+    command: ["python", "src/servicio.py", "--config", "/config/pasarela.ini"]
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_CLAVE: "${MQTT_CLAVE_PASARELA:?falta en .env}"
+      # Solo hacen falta con variables simbólicas de los PLC reales (catálogo por HTTPS)
+      PLC_USUARIO: "${PLC_USUARIO:-}"
+      PLC_CLAVE: "${PLC_CLAVE:-}"
+    volumes:
+      # La carpeta entera (no ficheros sueltos): así los cambios hechos en el equipo se ven en directo
+      - "./config:/config:ro"
+    networks:
+      ot: {ipv4_address: 10.250.0.200}
+      it: {}
+    ports:
+      - "${IP_PUBLICADA:-127.0.0.1}:4840:4840"
+      - "${IP_PUBLICADA:-127.0.0.1}:502:502"
+      - "${IP_PUBLICADA:-127.0.0.1}:8000:8000"
+    depends_on:
+      mosquitto: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/salud', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ------------------------------------------------------------------ sistemas IT
+  # Broker de la tarea 2.6: mismos mosquitto.conf y acl que deploy/mqtt (no se duplican)
+  mosquitto:
+    <<: *comun
+    image: eclipse-mosquitto:2.0.20
+    environment:
+      MQTT_CLAVE_PASARELA: "${MQTT_CLAVE_PASARELA:?falta en .env}"
+      MQTT_CLAVE_ALIMENTADOR: "${MQTT_CLAVE_ALIMENTADOR:?falta en .env}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        f=/mosquitto/data/passwd
+        rm -f "$$f"
+        mosquitto_passwd -c -b "$$f" pasarela "$$MQTT_CLAVE_PASARELA"
+        mosquitto_passwd -b "$$f" alimentador "$$MQTT_CLAVE_ALIMENTADOR"
+        cp /mosquitto/config/acl.origen /mosquitto/data/acl
+        chown mosquitto:mosquitto "$$f" /mosquitto/data/acl
+        chmod 0600 "$$f" /mosquitto/data/acl
+        exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
+    volumes:
+      - "../deploy/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"
+      - "../deploy/mqtt/acl:/mosquitto/config/acl.origen:ro"
+      - "mosquitto-datos:/mosquitto/data"
+    networks: [it]
+    ports:
+      - "${IP_PUBLICADA:-127.0.0.1}:1883:1883"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 1883"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Alimentador de la tarea 2.9 (I1: programa propio, separado de la pasarela). Su código lee un fichero
+  # .env: se lo escribimos al arrancar con las variables de entorno del contenedor.
+  alimentador:
+    <<: [*comun, *imagen]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        umask 077
+        env | grep -E '^(MQTT|INFLUX)_' > /tmp/alimentador.env
+        exec python src/feeder/alimentador.py --env /tmp/alimentador.env
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PUERTO: "1883"
+      MQTT_USUARIO: alimentador
+      MQTT_CLAVE: "${MQTT_CLAVE_ALIMENTADOR:?falta en .env}"
+      INFLUX_URL: "http://influxdb:8086"
+      INFLUX_ORG: "${INFLUX_ORG:?falta en .env}"
+      INFLUX_BUCKET: "${INFLUX_BUCKET:?falta en .env}"
+      # Provisional: el token de administración. Pendiente: uno que solo pueda escribir en el bucket
+      INFLUX_TOKEN: "${INFLUX_TOKEN:?falta en .env}"
+    networks: [it]
+    depends_on:
+      mosquitto: {condition: service_healthy}
+      influxdb: {condition: service_healthy}
+
+  # InfluxDB y Grafana de la tarea 2.10, con los paneles de deploy/grafana
+  influxdb:
+    <<: *comun
+    image: influxdb:2.7.12
+    environment:
+      # Solo tienen efecto en el primer arranque, con el volumen vacío
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: "${INFLUX_USUARIO:?falta en .env}"
+      DOCKER_INFLUXDB_INIT_PASSWORD: "${INFLUX_CLAVE:?falta en .env}"
+      DOCKER_INFLUXDB_INIT_ORG: "${INFLUX_ORG:?falta en .env}"
+      DOCKER_INFLUXDB_INIT_BUCKET: "${INFLUX_BUCKET:?falta en .env}"
+      DOCKER_INFLUXDB_INIT_RETENTION: "${INFLUX_RETENCION:?falta en .env}"
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: "${INFLUX_TOKEN:?falta en .env}"
+    volumes:
+      - "influxdb-datos:/var/lib/influxdb2"
+      - "influxdb-config:/etc/influxdb2"
+    networks: [it]
+    ports:
+      - "${IP_PUBLICADA:-127.0.0.1}:8086:8086"
+    healthcheck:
+      test: ["CMD", "influx", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  grafana:
+    <<: *comun
+    image: grafana/grafana-oss:12.0.2
+    depends_on:
+      influxdb: {condition: service_healthy}
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_USUARIO:?falta en .env}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_CLAVE:?falta en .env}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      INFLUX_ORG: "${INFLUX_ORG:?falta en .env}"
+      INFLUX_BUCKET: "${INFLUX_BUCKET:?falta en .env}"
+      INFLUX_TOKEN: "${INFLUX_TOKEN:?falta en .env}"
+    volumes:
+      - "grafana-datos:/var/lib/grafana"
+      - "../deploy/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro"
+      - "./grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/pbl2.yml:ro"
+      - "../deploy/grafana/dashboards:/var/lib/grafana/dashboards/pbl2:ro"
+    networks: [it]
+    ports:
+      - "${IP_PUBLICADA:-127.0.0.1}:3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  # Red de campo: interna, sin salida a ninguna otra red ni al exterior. Solo la pasarela está en las dos.
+  ot:
+    internal: true
+    ipam:
+      config: [{subnet: 10.250.0.0/24}]
+  it: {}
+
+volumes:
+  mosquitto-datos:
+  influxdb-datos:
+  influxdb-config:
+  grafana-datos:

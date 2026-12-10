@@ -1,0 +1,10 @@
+# PLC simulado de la estación out. Las E/S son las mismas direcciones que en el PLC real.
+IB0=100
+IB1=100
+IB42=100
+QB0=100
+QB1=100
+etapa_app = DB20.DBW0:int = 100
+palets_en_cinta = DB20.DBW2:int = 500
+modo_auto = DB20.DBX4.0 = 200
+tiempo_ciclo = DB20.DBD6:real = 500
