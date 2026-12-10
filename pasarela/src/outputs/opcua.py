@@ -1,8 +1,7 @@
 """Salida OPC UA: publica cada `Signal` del núcleo como una variable de solo lectura.
 
 Implementa `OutputConnector` (docs/contratos.md §2): solo usa `subscribe()` y
-`snapshot()` del núcleo, así que funciona igual con el núcleo en el mismo proceso
-o con el núcleo remoto del broker (`nucleo_mqtt.py`).
+`snapshot()` del núcleo, así que no depende de cómo llegan los datos al núcleo.
 
 Espacio de direcciones (ns = `uri_espacio`):
   Objects/Pasarela/<planta>/<estacion>/<senal>   NodeId  ns=<i>;s=<path>
@@ -10,17 +9,11 @@ Espacio de direcciones (ns = `uri_espacio`):
 Cada variable lleva las propiedades `Unidad` y `PlcId`. La calidad del `Signal`
 se copia en el StatusCode (GOOD -> Good, BAD -> Bad, contratos.md §4) y
 `ts_origin` en SourceTimestamp.
-
-Ejecución como servicio aislado, desde la carpeta `pasarela/`:
-  python src/outputs/opcua.py --config config/pasarela.ini
 """
 from __future__ import annotations
 
-import argparse
 import asyncio
-import configparser
 import logging
-import signal as senales_so
 import threading
 from datetime import datetime, timezone
 from typing import Any, Mapping
@@ -241,68 +234,18 @@ class SalidaOpcua:
         obj = await self._raiz.add_object(ua.NodeId("_estado", self._idx), ua.QualifiedName("_estado", self._idx))
         for nombre, tipo, inicial in (("Nodos", ua.VariantType.UInt32, 0),
                                       ("Actualizaciones", ua.VariantType.UInt64, 0),
-                                      ("Descartadas", ua.VariantType.UInt64, 0),
-                                      ("BusConectado", ua.VariantType.Boolean, False)):
+                                      ("Descartadas", ua.VariantType.UInt64, 0)):
             var = await obj.add_variable(ua.NodeId(f"_estado/{nombre}", self._idx),
                                          ua.QualifiedName(nombre, self._idx), ua.Variant(inicial, tipo), varianttype=tipo)
             self._estado[nombre] = (var.nodeid, tipo)
 
     async def _actualizar_estado(self) -> None:
         while True:
-            salud = self._core.health() if self._core is not None else {}
             valores = {"Nodos": len(self._nodos),
                        "Actualizaciones": self._cont["actualizaciones"],
-                       "Descartadas": self._cont["descartadas"],
-                       # Un núcleo en el mismo proceso no informa de bus: se da por conectado.
-                       "BusConectado": bool(salud.get("bus_conectado", True))}
+                       "Descartadas": self._cont["descartadas"]}
             for nombre, valor in valores.items():
                 nodeid, tipo = self._estado[nombre]
                 await self._servidor.write_attribute_value(nodeid, ua.DataValue(ua.Variant(valor, tipo)))
             await asyncio.sleep(self.periodo_estado_s)
 
-
-# --- servicio aislado (contenedor salida-opcua) -------------------------------------
-def _leer_config(ruta: str | None) -> configparser.ConfigParser:
-    cp = configparser.ConfigParser()
-    if ruta:
-        if not cp.read(ruta, encoding="utf-8"):
-            raise SystemExit(f"no se puede leer {ruta}")
-    return cp
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Salida OPC UA de la pasarela, alimentada desde el broker MQTT")
-    ap.add_argument("--config", help="fichero INI (p. ej. config/pasarela.ini); sin él se usan valores por defecto")
-    args = ap.parse_args()
-    cp = _leer_config(args.config)
-
-    nivel = cp.get("gateway", "log_level", fallback="INFO")
-    logging.basicConfig(level=nivel, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    logging.getLogger("asyncua").setLevel(logging.WARNING)
-
-    try:
-        from nucleo_mqtt import NucleoMqtt  # ejecutado como script desde src/outputs
-    except ImportError:
-        from outputs.nucleo_mqtt import NucleoMqtt
-
-    conf_bus = dict(cp["bus.mqtt"]) if cp.has_section("bus.mqtt") else {}
-    conf_bus.setdefault("client_id", "salida-opcua")
-    nucleo = NucleoMqtt(conf_bus)
-    salida = SalidaOpcua(dict(cp["outputs.opcua"]) if cp.has_section("outputs.opcua") else {})
-
-    fin = threading.Event()
-    senales_so.signal(senales_so.SIGINT, lambda *_: fin.set())
-    senales_so.signal(senales_so.SIGTERM, lambda *_: fin.set())
-
-    nucleo.start()
-    salida.start(nucleo)
-    try:
-        while not fin.wait(30):
-            log.info("salud: núcleo %s, salida %s", nucleo.health(), salida.health())
-    finally:
-        salida.stop()
-        nucleo.stop()
-
-
-if __name__ == "__main__":
-    main()

@@ -1,27 +1,38 @@
-"""Pruebas de la salida OPC UA sin broker ni PLC: python test_salida_opcua.py
+"""Pruebas de la salida OPC UA con un núcleo falso: python test_salida_opcua.py
 
-Necesita las dependencias de pasarela/requirements.txt (asyncua, paho-mqtt).
+Necesita las dependencias de pasarela/requirements.txt (asyncua).
 """
 import asyncio
 import os
 import sys
 import time
 import unittest
-from types import SimpleNamespace
+from dataclasses import dataclass
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "outputs"))
 
 from asyncua import Client, ua  # noqa: E402
 
-import nucleo_mqtt as N  # noqa: E402
 from opcua import SalidaOpcua  # noqa: E402
 
 PUERTO = 48410
 URI = "urn:pruebas:pasarela"
 
 
+@dataclass(frozen=True)
+class Signal:
+    """Como el `Signal` de docs/contratos.md §1."""
+    path: str
+    value: bool | int | float
+    ts_origin: int
+    ts_rx: int
+    quality: str
+    unit: str
+    plc_id: int
+
+
 def senal(path="planta/estacion_a/nivel", value=1.5, quality="GOOD", unit="m", plc_id=1, ts=1765000000000):
-    return N.Signal(path=path, value=value, ts_origin=ts, ts_rx=ts + 5, quality=quality, unit=unit, plc_id=plc_id)
+    return Signal(path=path, value=value, ts_origin=ts, ts_rx=ts + 5, quality=quality, unit=unit, plc_id=plc_id)
 
 
 class NucleoFalso:
@@ -38,7 +49,7 @@ class NucleoFalso:
         return dict(self._datos)
 
     def health(self):
-        return {"bus_conectado": True}
+        return {}
 
     def emitir(self, s):
         self._datos[s.path] = s
@@ -104,64 +115,6 @@ class TestSalidaOpcua(unittest.TestCase):
                 await c.get_node(ua.NodeId("planta/estacion_a/nivel", idx)).write_value(99.0)
         with self.assertRaises(ua.UaStatusCodeError):
             asyncio.run(escribir())
-
-
-class TestNucleoMqtt(unittest.TestCase):
-    """Lógica del núcleo remoto llamando a sus callbacks como lo haría paho."""
-
-    def setUp(self):
-        self.n = N.NucleoMqtt({"prefijo": "pasarela/senal", "tema_estado": "pasarela/estado/adquisicion"})
-        self.recibidas = []
-        self.n.subscribe(self.recibidas.append)
-
-    def mensaje(self, s, tema=None):
-        self.n._al_mensaje(None, None, SimpleNamespace(topic=tema or f"pasarela/senal/{s.path}",
-                                                       payload=N.signal_a_json(s)))
-
-    def estado(self, texto):
-        self.n._al_mensaje(None, None, SimpleNamespace(topic="pasarela/estado/adquisicion", payload=texto.encode()))
-
-    def test_ida_y_vuelta_json(self):
-        s = senal(value=True)
-        self.assertEqual(N.signal_desde_json(N.signal_a_json(s)), s)
-
-    def test_rechaza_mensajes_malos(self):
-        for malo in (b"no json", b"[]", b'{"path":"a/b","value":"x","ts_origin":1,"ts_rx":1,"quality":"GOOD","plc_id":1}',
-                     b'{"path":"a/b","value":1,"ts_origin":1,"ts_rx":1,"quality":"good","plc_id":1}',
-                     b'{"path":"a//b","value":1,"ts_origin":1,"ts_rx":1,"quality":"GOOD","plc_id":1}',
-                     b'{"path":"a/b","value":1,"ts_origin":true,"ts_rx":1,"quality":"GOOD","plc_id":1}'):
-            with self.assertRaises(N.MensajeInvalido, msg=malo):
-                N.signal_desde_json(malo)
-
-    def test_tema_distinto_del_path_se_rechaza(self):
-        self.mensaje(senal(), tema="pasarela/senal/otra/cosa")
-        self.assertEqual(self.n.health()["rechazados"], 1)
-        self.assertEqual(self.recibidas, [])
-
-    def test_publicador_offline_pasa_todo_a_bad(self):
-        self.mensaje(senal())
-        self.estado("offline")
-        self.assertEqual(self.recibidas[-1].quality, "BAD")
-        self.mensaje(senal(value=2.0))  # mientras siga offline, lo que llegue retenido es BAD
-        self.assertEqual(self.n.snapshot()["planta/estacion_a/nivel"].quality, "BAD")
-        self.estado("online")
-        self.mensaje(senal(value=3.0))
-        self.assertEqual(self.n.snapshot()["planta/estacion_a/nivel"].quality, "GOOD")
-
-    def test_perder_broker_pasa_todo_a_bad(self):
-        self.n._bus_conectado = True
-        self.mensaje(senal())
-        self.n._al_desconectar(None, None, None, "prueba", None)
-        self.assertEqual(self.n.snapshot()["planta/estacion_a/nivel"].quality, "BAD")
-        self.assertFalse(self.n.health()["bus_conectado"])
-
-    def test_suscriptor_roto_no_afecta_a_otros(self):
-        self.n.subscribe(lambda s: 1 / 0)
-        otro = []
-        self.n.subscribe(otro.append)
-        self.mensaje(senal())
-        self.assertEqual(len(otro), 1)
-        self.assertEqual(self.n.health()["errores_suscriptor"], 1)
 
 
 if __name__ == "__main__":

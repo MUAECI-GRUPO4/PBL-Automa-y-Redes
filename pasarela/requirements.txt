@@ -1,3 +1,2 @@
 # Dependencias con versión fija (se añaden al usarlas, p. ej. asyncua==x.y.z).
 asyncua==2.2.0
-paho-mqtt==2.2.0
