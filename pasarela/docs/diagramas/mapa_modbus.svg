@@ -1,0 +1,412 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1228" height="884" viewBox="0 0 1228 884">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="16" y="26" font-family="Segoe UI, Arial, sans-serif" font-size="17" fill="#111827" font-weight="bold" text-anchor="start">Mapa de registros Modbus TCP de la pasarela</text>
+<text x="16" y="46" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">Solo lectura: cualquier escritura -&gt; excepción 01. Dirección fuera del mapa -&gt; 02. Direcciones tal como viajan en la trama (desde 0).</text>
+<rect x="16" y="70" width="592" height="24" fill="#1f2937" stroke="#1f2937"/>
+<text x="24" y="87" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="start">Estación backcover</text>
+<text x="16" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start">Registros: holding / input registers (FC03, FC04)</text>
+<rect x="16" y="124" width="78" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="20" y="137" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Dirección</text>
+<rect x="94" y="124" width="360" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="98" y="137" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Señal</text>
+<rect x="454" y="124" width="64" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="458" y="137" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Tipo</text>
+<rect x="518" y="124" width="74" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="522" y="137" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Calidad</text>
+<rect x="16" y="142" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="20" y="155" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">2000</text>
+<rect x="94" y="142" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="98" y="155" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db8/dbb0</text>
+<rect x="454" y="142" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="458" y="155" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="518" y="142" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="522" y="155" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">2900.0</text>
+<rect x="16" y="160" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="20" y="173" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">2001</text>
+<rect x="94" y="160" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="98" y="173" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db8/dbb2</text>
+<rect x="454" y="160" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="458" y="173" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="518" y="160" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="522" y="173" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">2900.1</text>
+<text x="16" y="201" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start">Registros de estado (FC03, FC04): bit a 1 = GOOD</text>
+<text x="16" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">2900</text>
+<rect x="557" y="210" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="573.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">0</text>
+<rect x="524" y="210" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="540.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">1</text>
+<rect x="491" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="507.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">2</text>
+<rect x="458" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="474.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">3</text>
+<rect x="425" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="441.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">4</text>
+<rect x="392" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="408.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">5</text>
+<rect x="359" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="375.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">6</text>
+<rect x="326" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="342.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">7</text>
+<rect x="293" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="309.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">8</text>
+<rect x="260" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="276.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">9</text>
+<rect x="227" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="243.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">10</text>
+<rect x="194" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="210.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">11</text>
+<rect x="161" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="177.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">12</text>
+<rect x="128" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="144.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">13</text>
+<rect x="95" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="111.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">14</text>
+<rect x="62" y="210" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="78.5" y="223" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">15</text>
+<rect x="622" y="70" width="592" height="24" fill="#1f2937" stroke="#1f2937"/>
+<text x="630" y="87" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="start">Estación out</text>
+<text x="622" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start">Bits: coils / discrete inputs (FC01, FC02)</text>
+<rect x="622" y="124" width="78" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="626" y="137" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Dirección</text>
+<rect x="700" y="124" width="360" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="704" y="137" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Señal</text>
+<rect x="1060" y="124" width="64" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="1064" y="137" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Tipo</text>
+<rect x="1124" y="124" width="74" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="1128" y="137" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Calidad</text>
+<rect x="622" y="142" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="155" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4000</text>
+<rect x="700" y="142" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="155" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/modo_auto</text>
+<rect x="1060" y="142" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="155" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="142" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="155" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.10</text>
+<rect x="622" y="160" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="173" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4001</text>
+<rect x="700" y="160" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="173" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/ciclo_auto_activo</text>
+<rect x="1060" y="160" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="173" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="160" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="173" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.11</text>
+<rect x="622" y="178" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="191" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4002</text>
+<rect x="700" y="178" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="191" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/ciclo_manual_activo</text>
+<rect x="1060" y="178" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="191" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="178" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="191" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.12</text>
+<rect x="622" y="196" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="209" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4003</text>
+<rect x="700" y="196" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="209" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/emergencia</text>
+<rect x="1060" y="196" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="209" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="196" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="209" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.13</text>
+<rect x="622" y="214" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="227" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4004</text>
+<rect x="700" y="214" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="227" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/rearme_requerido</text>
+<rect x="1060" y="214" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="227" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="214" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="227" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.14</text>
+<rect x="622" y="232" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="245" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4005</text>
+<rect x="700" y="232" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="245" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/rearme_requerido_gestion</text>
+<rect x="1060" y="232" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="245" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="232" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="245" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.15</text>
+<rect x="622" y="250" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="263" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4006</text>
+<rect x="700" y="250" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="263" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/marcha_permitida</text>
+<rect x="1060" y="250" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="263" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="250" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="263" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.0</text>
+<rect x="622" y="268" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="281" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4007</text>
+<rect x="700" y="268" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="281" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/estacion_cond_iniciales</text>
+<rect x="1060" y="268" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="281" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="268" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="281" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.1</text>
+<rect x="622" y="286" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="299" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4008</text>
+<rect x="700" y="286" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="299" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/palet_en_posicion</text>
+<rect x="1060" y="286" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="299" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="286" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="299" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.2</text>
+<rect x="622" y="304" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="317" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4009</text>
+<rect x="700" y="304" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="317" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/palet_en_estacion</text>
+<rect x="1060" y="304" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="317" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="304" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="317" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.3</text>
+<rect x="622" y="322" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="335" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4010</text>
+<rect x="700" y="322" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="335" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/rfid_error</text>
+<rect x="1060" y="322" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="335" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="322" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="335" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.4</text>
+<rect x="622" y="340" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="353" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4011</text>
+<rect x="700" y="340" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="353" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db_app_out/app_rearme_requerido</text>
+<rect x="1060" y="340" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="353" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="340" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="353" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.6</text>
+<rect x="622" y="358" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="371" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4012</text>
+<rect x="700" y="358" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="371" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db_app_out/pieza_en_garra</text>
+<rect x="1060" y="358" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="371" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="358" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="371" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.7</text>
+<rect x="622" y="376" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="389" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4013</text>
+<rect x="700" y="376" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="389" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db_app_out/recuperando</text>
+<rect x="1060" y="376" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="389" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="376" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="389" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.8</text>
+<rect x="622" y="394" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="407" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4014</text>
+<rect x="700" y="394" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="407" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/fb3_cinta_instance/aviso_lento</text>
+<rect x="1060" y="394" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="407" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="394" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="407" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.9</text>
+<rect x="622" y="412" width="78" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="626" y="425" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4015</text>
+<rect x="700" y="412" width="360" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="704" y="425" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db_app_out/incompleta</text>
+<rect x="1060" y="412" width="64" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1064" y="425" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="1124" y="412" width="74" height="18" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="1128" y="425" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.13</text>
+<text x="622" y="453" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start">Registros: holding / input registers (FC03, FC04)</text>
+<rect x="622" y="460" width="78" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="626" y="473" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Dirección</text>
+<rect x="700" y="460" width="360" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="704" y="473" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Señal</text>
+<rect x="1060" y="460" width="64" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="1064" y="473" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Tipo</text>
+<rect x="1124" y="460" width="74" height="18" fill="#f3f4f6" stroke="#9ca3af"/>
+<text x="1128" y="473" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">Calidad</text>
+<rect x="622" y="478" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="491" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4000</text>
+<rect x="700" y="478" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="491" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">ib0</text>
+<rect x="1060" y="478" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="491" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="478" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="491" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.0</text>
+<rect x="622" y="496" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="509" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4001</text>
+<rect x="700" y="496" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="509" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">ib1</text>
+<rect x="1060" y="496" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="509" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="496" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="509" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.1</text>
+<rect x="622" y="514" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="527" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4002</text>
+<rect x="700" y="514" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="527" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">ib42</text>
+<rect x="1060" y="514" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="527" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="514" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="527" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.2</text>
+<rect x="622" y="532" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="545" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4003</text>
+<rect x="700" y="532" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="545" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">qb0</text>
+<rect x="1060" y="532" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="545" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="532" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="545" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.3</text>
+<rect x="622" y="550" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="563" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4004</text>
+<rect x="700" y="550" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="563" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">qb1</text>
+<rect x="1060" y="550" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="563" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="550" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="563" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.4</text>
+<rect x="622" y="568" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="581" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4005</text>
+<rect x="700" y="568" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="581" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db_app_out/etapa_app</text>
+<rect x="1060" y="568" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="581" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="568" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="581" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.5</text>
+<rect x="622" y="586" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="599" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4006</text>
+<rect x="700" y="586" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="599" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db_app_out/posicion_objetivo</text>
+<rect x="1060" y="586" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="599" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="586" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="599" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.6</text>
+<rect x="622" y="604" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="617" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4007</text>
+<rect x="700" y="604" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="617" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/etapa_gestion</text>
+<rect x="1060" y="604" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="617" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="604" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="617" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.7</text>
+<rect x="622" y="622" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="635" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4008</text>
+<rect x="700" y="622" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="635" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/fb3_cinta_instance/etapa_cinta</text>
+<rect x="1060" y="622" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="635" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="622" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="635" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.8</text>
+<rect x="622" y="640" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="653" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4009</text>
+<rect x="700" y="640" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="653" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/fb4_rfid_instance/etapa_rfid</text>
+<rect x="1060" y="640" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="653" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="640" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="653" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4900.9</text>
+<rect x="622" y="658" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="671" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4010</text>
+<rect x="700" y="658" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="671" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/estado_estacion/rfid_codigo_error</text>
+<rect x="1060" y="658" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="671" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="658" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="671" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.5</text>
+<rect x="622" y="676" width="78" height="18" fill="#fef3c7" stroke="#9ca3af"/>
+<text x="626" y="689" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4011-4012</text>
+<rect x="700" y="676" width="360" height="18" fill="#fef3c7" stroke="#9ca3af"/>
+<text x="704" y="689" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db_app_out/out_hora_fin</text>
+<rect x="1060" y="676" width="64" height="18" fill="#fef3c7" stroke="#9ca3af"/>
+<text x="1064" y="689" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int32</text>
+<rect x="1124" y="676" width="74" height="18" fill="#fef3c7" stroke="#9ca3af"/>
+<text x="1128" y="689" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.10</text>
+<rect x="622" y="694" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="707" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4013</text>
+<rect x="700" y="694" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="707" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db_app_out/calidad_final</text>
+<rect x="1060" y="694" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="707" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="694" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="707" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.11</text>
+<rect x="622" y="712" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="725" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4014</text>
+<rect x="700" y="712" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="725" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">db_app_out/almacen_destino</text>
+<rect x="1060" y="712" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="725" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="712" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="725" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.12</text>
+<rect x="622" y="730" width="78" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="626" y="743" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4015</text>
+<rect x="700" y="730" width="360" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="704" y="743" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">est_db_gestor/fb3_cinta_instance/palets_en_cinta</text>
+<rect x="1060" y="730" width="64" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1064" y="743" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="1124" y="730" width="74" height="18" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="1128" y="743" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">4901.14</text>
+<text x="622" y="771" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start">Registros de estado (FC03, FC04): bit a 1 = GOOD</text>
+<text x="622" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">4900</text>
+<rect x="1163" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1179.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">0</text>
+<rect x="1130" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1146.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">1</text>
+<rect x="1097" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1113.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">2</text>
+<rect x="1064" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1080.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">3</text>
+<rect x="1031" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1047.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">4</text>
+<rect x="998" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1014.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">5</text>
+<rect x="965" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="981.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">6</text>
+<rect x="932" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="948.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">7</text>
+<rect x="899" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="915.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">8</text>
+<rect x="866" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="882.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">9</text>
+<rect x="833" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="849.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">10</text>
+<rect x="800" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="816.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">11</text>
+<rect x="767" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="783.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">12</text>
+<rect x="734" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="750.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">13</text>
+<rect x="701" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="717.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">14</text>
+<rect x="668" y="780" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="684.5" y="793" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">15</text>
+<text x="622" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="11" fill="#111827" font-weight="bold" text-anchor="start">4901</text>
+<rect x="1163" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1179.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">0</text>
+<rect x="1130" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1146.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">1</text>
+<rect x="1097" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1113.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">2</text>
+<rect x="1064" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1080.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">3</text>
+<rect x="1031" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1047.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">4</text>
+<rect x="998" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="1014.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">5</text>
+<rect x="965" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="981.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">6</text>
+<rect x="932" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="948.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">7</text>
+<rect x="899" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="915.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">8</text>
+<rect x="866" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="882.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">9</text>
+<rect x="833" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="849.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">10</text>
+<rect x="800" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="816.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">11</text>
+<rect x="767" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="783.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">12</text>
+<rect x="734" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="750.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">13</text>
+<rect x="701" y="802" width="33" height="18" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="717.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#111827" font-weight="normal" text-anchor="middle">14</text>
+<rect x="668" y="802" width="33" height="18" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="684.5" y="815" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="10" fill="#d1d5db" font-weight="normal" text-anchor="middle">15</text>
+<rect x="16" y="834" width="14" height="14" fill="#dbeafe" stroke="#9ca3af"/>
+<text x="36" y="846" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">bool</text>
+<rect x="166" y="834" width="14" height="14" fill="#dcfce7" stroke="#9ca3af"/>
+<text x="186" y="846" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int16</text>
+<rect x="316" y="834" width="14" height="14" fill="#fef3c7" stroke="#9ca3af"/>
+<text x="336" y="846" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">int32 (2 registros)</text>
+<rect x="466" y="834" width="14" height="14" fill="#fde2e2" stroke="#9ca3af"/>
+<text x="486" y="846" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">float32 (2 registros)</text>
+<rect x="616" y="834" width="14" height="14" fill="#ede9fe" stroke="#9ca3af"/>
+<text x="636" y="846" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#111827" font-weight="normal" text-anchor="start">estado</text>
+<text x="16" y="868" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">Calidad = registro.bit de su registro de estado. Valores de 32 bits: palabra alta primero por defecto (ver orden_palabras_modbus.svg).</text>
+</svg>
