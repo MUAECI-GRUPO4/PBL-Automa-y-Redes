@@ -1,0 +1,8 @@
+# PLC_BackCover (172.21.6.1) para puente_mqtt.py --subs. Nombre=periodo_ms
+# DB8 «DB_no_optimizado» (sin acceso optimizado): bytes enteros, Grafana separa los bits.
+#   DBB0 = Entradas_BACKCOVER: .0 cilindro arriba, .1 abajo, .2 separador cerrado, .3 abierto,
+#          .4 almacen con tapas (iAlmacen_vacio, pero 1 = hay tapas), .5 reservado, .6 hay cubierta front, .7 back
+#   DBB2 = Salidas_BACKCOVER: .0 subir cilindro, .1 bajar, .2 cerrar separador, .3 abrir, .4 abrir freno
+# Llegan a InfluxDB como senal="db8/dbb0" y "db8/dbb2" (valor_i).
+DB8.DBB0=100
+DB8.DBB2=100
