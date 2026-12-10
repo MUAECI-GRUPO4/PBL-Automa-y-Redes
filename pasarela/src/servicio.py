@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Pasarela como servicio: núcleo + conector de varios PLC + las salidas que diga el fichero de configuración.
+
+    PLC 1..4 ─UDP 5000─► acq/udp_multi.py ─ingest─► núcleo ─┬─► outputs/mqtt.py   ─► Mosquitto ─► alimentador
+                                                            ├─► outputs/opcua.py  (4840)
+                                                            └─► outputs/modbus.py (502)
+
+Todo lo decide un fichero INI (A4), sin opciones en la línea de órdenes salvo su ruta:
+  - [adquisicion]  qué conector y qué PLC (plcs.csv, con el fichero de variables de cada uno)
+  - [salidas]      qué salidas están activas, y cada [salida.<nombre>] con sus opciones
+Cambios en directo (A2, A3): cada `revisar_config_s` se miran las fechas del INI, de plcs.csv y de los ficheros
+de variables. Si cambian, se aplica solo lo que ha cambiado, sin parar el servicio ni el núcleo:
+  - una salida que se añade se arranca; la que se quita, se para; la que cambia de opciones, se reinicia
+  - si cambia la lista de PLC o sus variables, se cambia el conector (unos ms sin recibir) y se olvidan las
+    señales de los PLC que ya no están (si no, saldrían para siempre como alarma)
+Si el fichero nuevo tiene un error, se registra y se sigue con la configuración anterior.
+
+Secretos solo por variables de entorno (MQTT_CLAVE, PLC_USUARIO, PLC_CLAVE); en el INI se puede usar ${VAR}.
+Salud en HTTP (GET /salud, JSON): la usa la comprobación de salud del contenedor y sirve para diagnosticar.
+
+Uso, desde pasarela/:   python src/servicio.py --config config/pasarela.ini
+Para añadir una salida: src/outputs/<protocolo>.py con una función crear(opciones, base), por ejemplo a partir
+de src/outputs/plantilla.py, y su nombre en [salidas] activas. Este fichero no se toca (docs/nueva_salida.md).
+"""
+from __future__ import annotations
+
+import argparse
+import configparser
+import importlib
+import json
+import logging
+import os
+import signal
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from acq.udp_multi import ConectorUdpMulti, cargar_plcs  # noqa: E402
+from core.nucleo import Nucleo, estacion_de  # noqa: E402
+
+log = logging.getLogger("pasarela.servicio")
+
+
+# ---------------------------------------------------------------- salidas
+def _salida_mqtt(o: dict, _base: str):
+    from outputs.mqtt import SalidaMqtt
+    clave = os.environ.get("MQTT_CLAVE")
+    if clave is None:
+        raise ValueError("falta la variable de entorno MQTT_CLAVE (clave del usuario de Mosquitto)")
+    return SalidaMqtt(host=o.get("host", "127.0.0.1"), puerto=int(o.get("puerto", 1883)),
+                      usuario=o.get("usuario", "pasarela"), clave=clave,
+                      id_cliente=o.get("id_cliente", "pasarela"),
+                      periodo_salud_s=float(o.get("periodo_salud_s", 5)))
+
+
+def _salida_opcua(o: dict, _base: str):
+    from outputs.opcua import SalidaOpcua
+    return SalidaOpcua(o)
+
+
+def _salida_modbus(o: dict, base: str):
+    from outputs.modbus import SalidaModbus
+    return SalidaModbus(_ruta(base, o.get("mapa", "modbus_mapa.csv")), host=o.get("host", "0.0.0.0"),
+                        puerto=int(o.get("puerto", 502)), max_clientes=int(o.get("max_clientes", 8)),
+                        orden_palabras=o.get("orden_palabras", "alta_primero"))
+
+
+# Las salidas hechas antes de la plantilla, que no tienen crear(). Las nuevas se encuentran solas (fabrica()).
+FABRICAS = {"mqtt": _salida_mqtt, "opcua": _salida_opcua, "modbus": _salida_modbus}
+
+
+def fabrica(nombre: str):
+    """Función que crea la salida `nombre`: la de FABRICAS o crear() de src/outputs/<nombre>.py.
+    ValueError si no existe ese módulo o no tiene crear()."""
+    if nombre in FABRICAS:
+        return FABRICAS[nombre]
+    if not nombre.isidentifier():
+        raise ValueError(f"nombre de salida no válido: {nombre!r}")
+    try:
+        modulo = importlib.import_module(f"outputs.{nombre}")
+    except ModuleNotFoundError as e:
+        if e.name != f"outputs.{nombre}":
+            raise ValueError(f"la salida {nombre} necesita {e.name}, que no está instalado") from None
+        raise ValueError(f"salida desconocida: {nombre} (no existe src/outputs/{nombre}.py)") from None
+    if not callable(getattr(modulo, "crear", None)):
+        raise ValueError(f"src/outputs/{nombre}.py no tiene la función crear(opciones, base)")
+    return modulo.crear
+
+
+# ---------------------------------------------------------------- configuración
+def _ruta(base: str, ruta: str) -> str:
+    return ruta if os.path.isabs(ruta) else os.path.normpath(os.path.join(base, ruta))
+
+
+def leer_config(ruta: str) -> dict:
+    """INI -> dict con lo que usa el servicio. Lanza ValueError con un mensaje claro si algo falta o no vale."""
+    cp = configparser.ConfigParser(interpolation=None)
+    if not cp.read(ruta, encoding="utf-8"):
+        raise ValueError(f"no se puede leer {ruta}")
+    base = os.path.dirname(os.path.abspath(ruta))
+
+    def seccion(nombre):
+        return {k: os.path.expandvars(v) for k, v in cp[nombre].items()} if cp.has_section(nombre) else {}
+
+    general, adq = seccion("pasarela"), seccion("adquisicion")
+    if adq.get("conector", "udp_multi") != "udp_multi":
+        raise ValueError(f"conector de adquisición desconocido: {adq.get('conector')!r} (hay: udp_multi)")
+    activas = [s.strip() for s in seccion("salidas").get("activas", "").split(",") if s.strip()]
+    for nombre in activas:
+        fabrica(nombre)                         # comprueba que existe antes de aplicar nada
+    plcs = _ruta(base, adq.get("plcs", "plcs.csv"))
+    confs = cargar_plcs(plcs)
+    return {
+        "base": base,
+        "log_level": general.get("log_level", "INFO").upper(),
+        "tiempo_max_ms": int(general.get("tiempo_max_ms", 1000)),
+        "puerto_salud": int(general.get("puerto_salud", 8000)),
+        "revisar_s": float(general.get("revisar_config_s", 2)),
+        "adquisicion": {"plcs": plcs, "host": adq.get("host", "0.0.0.0"), "puerto": int(adq.get("puerto", 5000)),
+                        "periodo_ms": int(adq.get("periodo_ms", 100))},
+        "confs_plc": confs,
+        "salidas": {n: seccion(f"salida.{n}") for n in activas},
+    }
+
+
+def ficheros_vigilados(ruta_ini: str, conf: dict | None) -> list[str]:
+    rutas = [ruta_ini]
+    if conf:
+        rutas.append(conf["adquisicion"]["plcs"])
+        rutas += [c.variables for c in conf["confs_plc"] if c.variables]
+        rutas += [_ruta(conf["base"], o["mapa"]) for o in conf["salidas"].values() if "mapa" in o]
+    return rutas
+
+
+def huella(rutas: list[str]) -> tuple:
+    def fecha(r):
+        try:
+            return os.stat(r).st_mtime_ns
+        except OSError:
+            return None
+    return tuple((r, fecha(r)) for r in rutas)
+
+
+# ---------------------------------------------------------------- servicio
+class Servicio:
+    def __init__(self, ruta_ini: str):
+        self.ruta_ini = ruta_ini
+        self.conf: dict | None = None
+        self.nucleo: Nucleo | None = None
+        self.conector: ConectorUdpMulti | None = None
+        self._clave_adq = None
+        self.salidas: dict[str, tuple[object, dict]] = {}     # nombre -> (salida, opciones con que arrancó)
+        self.errores_salida: dict[str, str] = {}
+        self._parar = threading.Event()
+        self._lock = threading.Lock()
+        self.inicio = time.time()
+        self.recargas = 0
+        self.error_config: str | None = None
+
+    # --- ciclo de vida ---
+    def arrancar(self) -> None:
+        conf = leer_config(self.ruta_ini)          # el primer error sí para el servicio: no hay nada que mantener
+        logging.getLogger().setLevel(conf["log_level"])
+        self.nucleo = Nucleo(tiempo_max_ms=conf["tiempo_max_ms"], perdidos=self._perdidos)
+        self.nucleo.start()
+        self._aplicar(conf)
+        self._http = crear_http(self, conf["puerto_salud"])
+        threading.Thread(target=self._http.serve_forever, name="salud_http", daemon=True).start()
+        log.info("servicio en marcha: salud en http://0.0.0.0:%d/salud", conf["puerto_salud"])
+
+    def ejecutar(self) -> None:
+        vista = huella(ficheros_vigilados(self.ruta_ini, self.conf))
+        while not self._parar.wait(self.conf["revisar_s"] if self.conf else 2):
+            ahora = huella(ficheros_vigilados(self.ruta_ini, self.conf))
+            if ahora == vista:
+                continue
+            vista = ahora
+            log.info("la configuración ha cambiado: se aplica en directo")
+            try:
+                self._aplicar(leer_config(self.ruta_ini))
+                self.error_config = None
+                self.recargas += 1
+            except Exception as e:                  # se sigue con la configuración anterior
+                self.error_config = str(e)
+                log.error("configuración nueva no válida, se mantiene la anterior: %s", e)
+            vista = huella(ficheros_vigilados(self.ruta_ini, self.conf))
+
+    def parar(self, *_):
+        self._parar.set()
+
+    def detener(self) -> None:
+        log.info("parando el servicio")
+        if getattr(self, "_http", None):
+            self._http.shutdown()
+        if self.conector:
+            self.conector.stop()
+        for nombre in list(self.salidas):
+            self._parar_salida(nombre)
+        if self.nucleo:
+            self.nucleo.stop()
+
+    # --- aplicar una configuración ---
+    def _aplicar(self, conf: dict) -> None:
+        logging.getLogger().setLevel(conf["log_level"])
+        self.nucleo.tiempo_max_ms = conf["tiempo_max_ms"]
+        self._aplicar_adquisicion(conf)
+        self._aplicar_salidas(conf)
+        self.conf = conf
+
+    def _aplicar_adquisicion(self, conf: dict) -> None:
+        clave = (tuple(conf["confs_plc"]), tuple(sorted(conf["adquisicion"].items())),
+                 huella([c.variables for c in conf["confs_plc"] if c.variables]))
+        if clave == self._clave_adq:
+            return
+        nuevo = crear_conector(conf)
+        antes = {c.estacion for c in self.conf["confs_plc"]} if self.conf else set()
+        ahora = {c.estacion for c in conf["confs_plc"]}
+        if self.conector:
+            self.conector.stop()                    # libera el puerto 5000 para el nuevo
+        try:
+            nuevo.start(self.nucleo.ingest)
+        except Exception:
+            if self.conector:                       # vuelve a arrancar el anterior: mejor eso que nada
+                viejo = crear_conector(self.conf)
+                viejo.start(self.nucleo.ingest)
+                self.conector = viejo
+            raise
+        with self._lock:
+            self.conector = nuevo
+        self._clave_adq = clave
+        for estacion in antes - ahora:
+            olvidar_estacion(self.nucleo, estacion)
+        for c in conf["confs_plc"]:
+            declarar_plc(self.nucleo, c.estacion, c.plc_id)
+        if antes:
+            log.info("PLC: %s (añadidos: %s; quitados: %s)", ", ".join(sorted(ahora)),
+                     ", ".join(sorted(ahora - antes)) or "ninguno", ", ".join(sorted(antes - ahora)) or "ninguno")
+
+    def _aplicar_salidas(self, conf: dict) -> None:
+        for nombre in [n for n in self.salidas if n not in conf["salidas"]]:
+            self._parar_salida(nombre)
+            log.info("salida %s desactivada", nombre)
+        for nombre, opciones in conf["salidas"].items():
+            actual = self.salidas.get(nombre)
+            if actual and actual[1] == opciones:
+                continue
+            if actual:
+                self._parar_salida(nombre)
+                log.info("salida %s: opciones cambiadas, se reinicia", nombre)
+            try:
+                salida = fabrica(nombre)(opciones, conf["base"])
+                salida.start(self.nucleo)
+            except Exception as e:                   # una salida que no arranca no tumba a las demás
+                self.errores_salida[nombre] = str(e)
+                log.error("la salida %s no arranca: %s", nombre, e)
+                continue
+            self.errores_salida.pop(nombre, None)
+            self.salidas[nombre] = (salida, opciones)
+            log.info("salida %s activa", nombre)
+
+    def _parar_salida(self, nombre: str) -> None:
+        salida, _ = self.salidas.pop(nombre)
+        try:
+            salida.stop()
+        except Exception:
+            log.exception("fallo parando la salida %s", nombre)
+
+    # --- salud ---
+    def _perdidos(self) -> dict:
+        with self._lock:
+            return self.conector.perdidos() if self.conector else {}
+
+    def salud(self) -> dict:
+        with self._lock:
+            conector = self.conector
+        salud = self.nucleo.health() if self.nucleo else {}
+        cont_salidas = {}
+        for nombre, (salida, _) in list(self.salidas.items()):
+            fn = getattr(salida, "contadores", None)
+            try:
+                cont_salidas[nombre] = fn() if fn else {}
+            except Exception as e:
+                cont_salidas[nombre] = {"error": str(e)}
+        return {
+            "activo_desde": int(self.inicio), "recargas_config": self.recargas, "error_config": self.error_config,
+            "adquisicion": conector.contadores() if conector else None,
+            "salidas_activas": sorted(self.salidas), "errores_salida": self.errores_salida,
+            "contadores_salidas": cont_salidas, **salud,
+        }
+
+
+def crear_conector(conf: dict) -> ConectorUdpMulti:
+    a = conf["adquisicion"]
+    return ConectorUdpMulti(conf["confs_plc"], puerto=a["puerto"], host=a["host"], periodo_ms=a["periodo_ms"])
+
+
+def olvidar_estacion(nucleo: Nucleo, estacion: str) -> None:
+    """Borra del núcleo las señales de un PLC que ya no está configurado. Usa atributos internos del núcleo:
+    pendiente de proponer un método en el contrato (docs/contrato_nucleo.md)."""
+    with nucleo._lock:
+        for p in [p for p in nucleo._ultimo if estacion_de(p) == estacion]:
+            for d in (nucleo._ultimo, nucleo._intervalo, nucleo._maximo):
+                d.pop(p, None)
+            nucleo._caducadas.discard(p)
+        nucleo._plc_id.pop(estacion, None)
+        nucleo._recibidos.pop(estacion, None)
+    log.info("señales de %s olvidadas", estacion)
+
+
+def declarar_plc(nucleo: Nucleo, estacion: str, plc_id: int) -> None:
+    """Para que un PLC configurado que aún no envía nada salga en health() como fuera de línea."""
+    with nucleo._lock:
+        nucleo._plc_id.setdefault(estacion, plc_id)
+
+
+def crear_http(servicio: Servicio, puerto: int) -> ThreadingHTTPServer:
+    class Manejador(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.rstrip("/") not in ("/salud", ""):
+                self.send_error(404)
+                return
+            cuerpo = json.dumps(servicio.salud(), default=str).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.end_headers()
+            self.wfile.write(cuerpo)
+
+        def log_message(self, *_):
+            pass                                    # la comprobación de salud llama cada pocos segundos
+
+    srv = ThreadingHTTPServer(("0.0.0.0", puerto), Manejador)
+    srv.daemon_threads = True
+    return srv
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--config", default=os.environ.get("PASARELA_CONFIG", "config/pasarela.ini"),
+                    help="fichero INI (env PASARELA_CONFIG)")
+    a = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    servicio = Servicio(a.config)
+    signal.signal(signal.SIGTERM, servicio.parar)
+    signal.signal(signal.SIGINT, servicio.parar)
+    try:
+        servicio.arrancar()
+    except Exception as e:
+        log.error("no se puede arrancar: %s", e)
+        servicio.detener()
+        sys.exit(1)
+    try:
+        servicio.ejecutar()
+    finally:
+        servicio.detener()
+
+
+if __name__ == "__main__":
+    main()
