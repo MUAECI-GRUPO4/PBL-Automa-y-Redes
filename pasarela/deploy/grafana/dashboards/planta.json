@@ -1,0 +1,1510 @@
+{
+  "uid": "pbl2-planta",
+  "title": "Planta · Monitorización",
+  "tags": [
+    "pbl2",
+    "pasarela"
+  ],
+  "timezone": "Europe/Madrid",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "5s",
+  "schemaVersion": 41,
+  "version": 1,
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Detalle de una estación",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/pbl2-estacion/estacion",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Vista general de planta",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Estado de cada estación",
+      "description": "Verde: llegan datos y no hay alarma. Naranja: alarma de proceso (app_alarma, emergencia). Rojo: no llegan datos del PLC (comunicaciones; el PLC puede estar encendido). Pulsa una estación para ver su detalle.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"array\"\nimport \"dict\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nhace = (t) => {\n  s = (int(v: now()) - t) / 1000000000\n  return if s < 60 then string(v: s) + \" s\" else if s < 3600 then string(v: s / 60) + \" min\" else string(v: s / 3600) + \" h\"\n}\nbase = array.from(rows: [{estacion: \"camara\", k: \"base\", t: 0}, {estacion: \"backcover\", k: \"base\", t: 0}, {estacion: \"prensa\", k: \"base\", t: 0}, {estacion: \"out\", k: \"base\", t: 0}])\non = from(bucket: \"planta\")\n  |> range(start: -15s)\n  |> filter(fn: (r) => r._measurement == \"plc\" and r._field == \"en_linea\")\n  |> last()\n  |> filter(fn: (r) => r._value == true)\n  |> map(fn: (r) => ({estacion: r.estacion, k: \"on\", t: 0}))\nal = from(bucket: \"planta\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_b\" and (r.senal == \"estado/app_alarma\" or r.senal == \"estado/emergencia\" or r.senal == \"estado/hay_alarma\"))\n  |> last()\n  |> filter(fn: (r) => r._value == true)\n  |> map(fn: (r) => ({estacion: r.estacion, k: \"alarma\", t: 0}))\nult = from(bucket: \"planta\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"plc\" and r._field == \"en_linea\" and r._value == true)\n  |> last()\n  |> map(fn: (r) => ({estacion: r.estacion, k: \"ultimo\", t: int(v: r._time)}))\nunion(tables: [base, on, al, ult])\n  |> group(columns: [\"estacion\"])\n  |> reduce(identity: {on: false, al: false, t: 0}, fn: (r, accumulator) => ({on: accumulator.on or r.k == \"on\", al: accumulator.al or r.k == \"alarma\", t: if r.k == \"ultimo\" then r.t else accumulator.t}))\n  |> map(fn: (r) => ({estacion: r.estacion, nombre: dict.get(dict: nombres, key: r.estacion, default: r.estacion), _value: if not r.on then (if r.t > 0 then \"sin datos hace \" + hace(t: r.t) else \"sin datos\") else if r.al then \"alarma de proceso\" else \"llegan datos\"}))\n  |> group(columns: [\"nombre\", \"estacion\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.nombre}",
+          "mappings": [
+            {
+              "type": "regex",
+              "options": {
+                "pattern": "^llegan datos",
+                "result": {
+                  "color": "green",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "regex",
+              "options": {
+                "pattern": "^alarma",
+                "result": {
+                  "color": "orange",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "regex",
+              "options": {
+                "pattern": "^sin datos",
+                "result": {
+                  "color": "red",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "links": [
+            {
+              "title": "Ver la estación",
+              "url": "/d/pbl2-estacion/estacion?var-estacion=${__field.labels.estacion}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/"
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 16,
+          "valueSize": 18
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Alarmas activas",
+      "description": "Proceso: alarmas que da el PLC (atasco, almacén vacío, emergencia). Comunicación: la pasarela no recibe una señal a tiempo o ha perdido el PLC.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "proc = from(bucket: \"planta\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_b\" and (r.senal =~ /^alarmas\\// or r.senal == \"estado/app_alarma\" or r.senal == \"estado/emergencia\"))\n  |> last()\n  |> filter(fn: (r) => r._value == true)\n  |> map(fn: (r) => ({_time: r._time, origen: \"Proceso\", estacion: r.estacion, alarma: r.senal}))\ncom = from(bucket: \"planta\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r._field == \"activa\")\n  |> last()\n  |> filter(fn: (r) => r._value == true)\n  |> map(fn: (r) => ({_time: r._time, origen: \"Comunicación\", estacion: r.estacion, alarma: r.tipo + \" · \" + r.senal}))\nunion(tables: [proc, com])\n  |> group()\n  |> sort(columns: [\"_time\"], desc: true)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "noValue": "Sin alarmas activas"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "origen"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Origen"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Proceso": {
+                        "color": "orange",
+                        "index": 0
+                      },
+                      "Comunicación": {
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_time"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Desde"
+              },
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "estacion"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Estación"
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "alarma"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Alarma"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "Comunicación con los 4 PLC",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Comunicación con cada PLC: % del tiempo recibiendo datos",
+      "description": "No mide si el PLC está encendido, sino si a la pasarela le llegan sus datos. La pasarela lo comprueba cada 5 s: es el % de esas comprobaciones, en el rango de tiempo elegido arriba, en las que llegaban datos. 100 % = ningún corte en ese rango; si un PLC deja de enviar 3 min en una hora, baja al 95 %. Las 4 estaciones salen siempre: 0 % = no ha llegado nada suyo en el rango.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"array\"\nimport \"dict\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nbase = array.from(rows: [{estacion: \"camara\", _value: 0.0}, {estacion: \"backcover\", _value: 0.0}, {estacion: \"prensa\", _value: 0.0}, {estacion: \"out\", _value: 0.0}])\ndatos = from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"plc\" and r._field == \"en_linea\")\n  |> toInt()\n  |> group(columns: [\"estacion\"])\n  |> mean()\n  |> map(fn: (r) => ({estacion: r.estacion, _value: r._value * 100.0}))\nunion(tables: [base, datos])\n  |> group(columns: [\"estacion\"])\n  |> sum()\n  |> map(fn: (r) => ({nombre: dict.get(dict: nombres, key: r.estacion, default: r.estacion), _value: r._value}))\n  |> group(columns: [\"nombre\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "displayName": "${__field.labels.nombre}",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 95
+              },
+              {
+                "color": "green",
+                "value": 99.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "namePlacement": "left",
+        "sizing": "auto"
+      },
+      "transformations": []
+    },
+    {
+      "id": 6,
+      "type": "state-timeline",
+      "title": "Comunicación con cada PLC en el tiempo",
+      "description": "Una fila fija por estación. Verde: llegan datos del PLC. Rojo: la pasarela está en marcha pero el PLC no envía (cable, STOP, red). Gris: la pasarela de ese PLC no estaba en marcha, así que no se sabe. El PLC puede estar encendido y salir en rojo: lo que se mide es la comunicación.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 11,
+        "w": 16,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"array\"\nimport \"dict\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nbase = array.from(rows: [{estacion: \"camara\"}, {estacion: \"backcover\"}, {estacion: \"prensa\"}, {estacion: \"out\"}])\n  |> map(fn: (r) => ({_time: v.timeRangeStart, _value: -1, nombre: dict.get(dict: nombres, key: r.estacion, default: r.estacion)}))\ndatos = from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"plc\" and r._field == \"en_linea\")\n  |> toInt()\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, nombre: dict.get(dict: nombres, key: r.estacion, default: r.estacion)}))\nunion(tables: [base, datos])\n  |> group(columns: [\"nombre\"])\n  |> aggregateWindow(every: if int(v: v.windowPeriod) < 15000000000 then 15s else v.windowPeriod, fn: max, createEmpty: true, timeSrc: \"_start\")"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.nombre}",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "llegan datos",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "no llegan datos",
+                  "color": "red",
+                  "index": 1
+                },
+                "-1": {
+                  "text": "sin datos",
+                  "color": "#80808033",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "sin datos",
+                  "color": "#80808033",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "left",
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "BackCover · entradas y salidas (DB8)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 8,
+      "type": "state-timeline",
+      "title": "BackCover: entradas (I) y salidas (Q) del DB8",
+      "description": "Entradas (I) y salidas (Q) de BackCover leídas del DB8 no optimizado (bytes DB8.DBB0 y DB8.DBB2, separados en bits). Verde = 1; el color se mantiene hasta el siguiente cambio. Sin datos: el puente no está pidiendo DB8.DBB0/DBB2 (variables_backcover_db8.txt).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"date\"\nf = (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and r.estacion == \"backcover\" and (r.senal == \"db8/dbb0\" or r.senal == \"db8/dbb2\")\nantes = from(bucket: \"planta\")\n  |> range(start: date.sub(d: 10m, from: v.timeRangeStart), stop: v.timeRangeStart)\n  |> filter(fn: f)\n  |> last()\n  |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ndentro = from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: f)\nbytes = union(tables: [antes, dentro])\n  |> keep(columns: [\"_time\", \"_value\", \"senal\"])\nbit = (s, m, n) => bytes\n  |> filter(fn: (r) => r.senal == s)\n  |> map(fn: (r) => ({_time: r._time, senal: n, _value: r._value / m % 2}))\nunion(tables: [\n    bit(s: \"db8/dbb0\", m: 1, n: \"I0.0 · Cilindro arriba\"),\n    bit(s: \"db8/dbb0\", m: 2, n: \"I0.1 · Cilindro abajo\"),\n    bit(s: \"db8/dbb0\", m: 4, n: \"I0.2 · Separador cerrado\"),\n    bit(s: \"db8/dbb0\", m: 8, n: \"I0.3 · Separador abierto\"),\n    bit(s: \"db8/dbb0\", m: 16, n: \"I0.4 · Almacén con tapas\"),\n    bit(s: \"db8/dbb0\", m: 64, n: \"I0.6 · Hay cubierta front\"),\n    bit(s: \"db8/dbb0\", m: 128, n: \"I0.7 · Hay cubierta back\"),\n    bit(s: \"db8/dbb2\", m: 1, n: \"Q0.0 · Subir cilindro\"),\n    bit(s: \"db8/dbb2\", m: 2, n: \"Q0.1 · Bajar cilindro\"),\n    bit(s: \"db8/dbb2\", m: 4, n: \"Q0.2 · Cerrar separador\"),\n    bit(s: \"db8/dbb2\", m: 8, n: \"Q0.3 · Abrir separador\"),\n    bit(s: \"db8/dbb2\", m: 16, n: \"Q0.4 · Abrir freno cilindro\")])\n  |> group(columns: [\"senal\"])\n  |> sort(columns: [\"_time\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "sí",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "no",
+                  "color": "#8080801A",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "displayName": "${__field.labels.senal}",
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "Proceso discreto",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Estado del proceso por estación",
+      "description": "Último tiempo de ciclo (de la etapa 5 a la 20 de la aplicación), piezas que han pasado por la estación desde la última puesta a cero, y estado del PLC en 4 estados (a partir de Estado_general de la HMI): Ciclo en marcha (verde: hay un palet y la estación trabaja), Reposo (gris: esperando palet o parada), Alarma (rojo: alarma activa, emergencia o fallo RFID) y Manual (azul). «Sin comunicación»: no llegan datos del PLC, así que su estado no se conoce.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"dict\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nestados = [\"0\": \"Alarma\", \"1\": \"Alarma\", \"2\": \"Alarma\", \"3\": \"Manual\", \"4\": \"Reposo\", \"5\": \"Reposo\", \"6\": \"Reposo\", \"7\": \"Ciclo en marcha\", \"8\": \"Ciclo en marcha\"]\nvals = from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and (r.senal == \"proceso/t_ciclo_ms\" or r.senal == \"proceso/cnt_total\" or r.senal == \"estado/estado_general\"))\n  |> last()\n  |> map(fn: (r) => ({estacion: r.estacion, k: r.senal, _value: r._value}))\nal = from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_b\" and (r.senal == \"estado/app_alarma\" or r.senal == \"estado/hay_alarma\" or r.senal == \"estado/emergencia\"))\n  |> last()\n  |> group(columns: [\"estacion\"])\n  |> reduce(identity: {_value: 0}, fn: (r, accumulator) => ({_value: if r._value then 1 else accumulator._value}))\n  |> map(fn: (r) => ({estacion: r.estacion, k: \"alarma\", _value: r._value}))\ncom = from(bucket: \"planta\")\n  |> range(start: -15s)\n  |> filter(fn: (r) => r._measurement == \"plc\" and r._field == \"en_linea\")\n  |> last()\n  |> map(fn: (r) => ({estacion: r.estacion, k: \"en_linea\", _value: if r._value then 1 else 0}))\nunion(tables: [vals, al, com])\n  |> group()\n  |> pivot(rowKey: [\"estacion\"], columnKey: [\"k\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({\n      estacion: dict.get(dict: nombres, key: r.estacion, default: r.estacion),\n      ciclo_ms: r[\"proceso/t_ciclo_ms\"],\n      piezas: r[\"proceso/cnt_total\"],\n      estado: if not exists r.en_linea or r.en_linea == 0 then \"Sin comunicación\"\n              else if exists r.alarma and r.alarma == 1 then \"Alarma\"\n              else if not exists r[\"estado/estado_general\"] then \"Reposo\"\n              else dict.get(dict: estados, key: string(v: r[\"estado/estado_general\"]), default: \"Reposo\")}))\n  |> sort(columns: [\"estacion\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "estacion"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Estación"
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ciclo_ms"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Último ciclo"
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "piezas"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Piezas totales"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "estado"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Estado del PLC"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Ciclo en marcha": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "Reposo": {
+                        "color": "#808080",
+                        "index": 1
+                      },
+                      "Alarma": {
+                        "color": "red",
+                        "index": 2
+                      },
+                      "Manual": {
+                        "color": "blue",
+                        "index": 3
+                      },
+                      "Sin comunicación": {
+                        "color": "#3a3a3a",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "estacion": 0,
+              "ciclo_ms": 1,
+              "piezas": 2,
+              "estado": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Piezas por minuto",
+      "description": "Piezas terminadas en cada minuto (cada cambio del contador es una pieza). Si una estación cae a 0, está parada.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"dict\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nfrom(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and r.senal == \"proceso/cnt_total\")\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, nombre: dict.get(dict: nombres, key: r.estacion, default: r.estacion)}))\n  |> group(columns: [\"nombre\"])\n  |> aggregateWindow(every: 1m, fn: count, createEmpty: true)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.nombre}",
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "barAlignment": -1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "Tendencias de proceso: recorrido del palet y tiempos de ciclo",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Actividad de cada estación (palet dentro = 1)",
+      "description": "Una línea por estación: sube a 1 cuando entra un palet en la estación y baja a 0 cuando sale. El palet pasa de una estación a la siguiente, así que cuando baja la cámara sube después BackCover, luego Prensa y luego Out. Un 1 que dura mucho más que en las otras estaciones es una estación lenta o parada.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"dict\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nf = (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and r.senal == \"palet/id\"\nantes = from(bucket: \"planta\")\n  |> range(start: -30d, stop: v.timeRangeStart)\n  |> filter(fn: f)\n  |> last()\n  |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ndentro = from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: f)\nunion(tables: [antes, dentro])\n  |> keep(columns: [\"_time\", \"_value\", \"estacion\"])\n  |> group(columns: [\"estacion\"])\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({_time: r._time, nombre: dict.get(dict: nombres, key: r.estacion, default: r.estacion), _value: if r._value > 0 then 1 else 0}))\n  |> group(columns: [\"nombre\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.nombre}",
+          "min": 0,
+          "max": 1.1,
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "libre",
+                  "index": 0
+                },
+                "1": {
+                  "text": "palet dentro",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisSoftMax": 1.1,
+            "axisLabel": "palet dentro"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "transformations": [],
+      "timeFrom": "1m",
+      "hideTimeOverride": false
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Ciclo global de la línea (suma de las 4 estaciones)",
+      "description": "Media por minuto del tiempo de ciclo de cada estación, apiladas: la altura total es el tiempo de trabajo que necesita una pieza en toda la línea (sin contar la cinta). El tramo más alto es el cuello de botella.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"dict\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nfrom(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and r.senal == \"proceso/t_ciclo_ms\" and r._value > 0)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, nombre: dict.get(dict: nombres, key: r.estacion, default: r.estacion)}))\n  |> group(columns: [\"nombre\"])\n  |> aggregateWindow(every: 1m, fn: mean, createEmpty: false)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.nombre}",
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "barAlignment": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Ciclo global (suma de los últimos ciclos)",
+      "description": "Suma del último tiempo de ciclo de cada estación.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and r.senal == \"proceso/t_ciclo_ms\" and r._value > 0)\n  |> last()\n  |> group()\n  |> sum()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Cuello de botella (estación más lenta)",
+      "description": "La estación con el último tiempo de ciclo más alto marca el ritmo máximo de la línea.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 53,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"dict\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nfrom(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and r.senal == \"proceso/t_ciclo_ms\" and r._value > 0)\n  |> last()\n  |> group()\n  |> sort(columns: [\"_value\"], desc: true)\n  |> limit(n: 1)\n  |> map(fn: (r) => ({_value: r._value, nombre: dict.get(dict: nombres, key: r.estacion, default: r.estacion)}))\n  |> group(columns: [\"nombre\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "displayName": "${__field.labels.nombre}",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "transformations": []
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Ritmo máximo de la línea",
+      "description": "Piezas por minuto que puede sacar la línea con su estación más lenta (60 s / ciclo más largo).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 53,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and r.senal == \"proceso/t_ciclo_ms\" and r._value > 0)\n  |> last()\n  |> group()\n  |> max()\n  |> map(fn: (r) => ({_value: 60000.0 / float(v: r._value)}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "displayName": "piezas/min",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "transformations": []
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "Salud de las comunicaciones",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "Por PLC: datagramas y latencia",
+      "description": "Contadores del conector UDP por número de secuencia (D2). Latencia: de la marca de tiempo del PLC a la llegada a la pasarela, media de 5 min.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 10,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -1m)\n  |> filter(fn: (r) => r._measurement == \"plc\" and (r._field == \"recibidos\" or r._field == \"perdidos\" or r._field == \"duplicados\" or r._field == \"desordenados\"))\n  |> last()\n  |> group(columns: [\"estacion\"])\n  |> pivot(rowKey: [\"estacion\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"estacion\"])"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"ts_rx\")\n  |> map(fn: (r) => ({estacion: r.estacion, _value: float(v: r._value - int(v: r._time) / 1000000)}))\n  |> group(columns: [\"estacion\"])\n  |> mean()\n  |> group()\n  |> map(fn: (r) => ({estacion: r.estacion, latencia_ms: r._value}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "estacion"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Estación"
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "recibidos"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Recibidos"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "perdidos"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Perdidos"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "duplicados"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Duplicados"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "desordenados"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Desordenados"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latencia_ms"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Latencia PLC→pasarela"
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "estacion",
+            "mode": "outer"
+          }
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Latencia PLC → InfluxDB",
+      "description": "Medida por el alimentador: hora de escritura menos la marca de tiempo del PLC.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 58,
+        "w": 4,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"alimentador\" and r._field == \"latencia_ms\")\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 500
+              },
+              {
+                "color": "red",
+                "value": 2000
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Salidas: estado por protocolo",
+      "description": "Lo que publica cada salida en pasarela/salud/salida/<protocolo>. Hoy solo MQTT; OPC UA, Modbus y TCP aparecerán aquí cuando publiquen su salud.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 58,
+        "w": 10,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -1m)\n  |> filter(fn: (r) => r._measurement == \"salida\")\n  |> last()\n  |> map(fn: (r) => ({protocolo: r.protocolo, _field: r._field, _value: float(v: r._value)}))\n  |> group(columns: [\"protocolo\"])\n  |> pivot(rowKey: [\"protocolo\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center"
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "protocolo"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Protocolo"
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Tiempo de recepción de cada señal (máximo permitido 1000 ms)",
+      "description": "Una fila por señal: tiempo desde el dato anterior y el peor de la ventana. En rojo si supera el máximo configurado (--tiempo-max): entonces la señal pasa a calidad BAD y salta la alarma de comunicación (D3).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -1m)\n  |> filter(fn: (r) => r._measurement == \"recepcion\")\n  |> last()\n  |> pivot(rowKey: [\"estacion\", \"senal\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> map(fn: (r) => ({estacion: r.estacion, senal: r.senal, intervalo_ms: r.intervalo_ms, maximo_ms: r.maximo_ms, limite_ms: 1000}))\n  |> sort(columns: [\"maximo_ms\"], desc: true)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "estacion"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Estación"
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "senal"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Señal"
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "intervalo_ms"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Último intervalo"
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1001
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "maximo_ms"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Máximo en la ventana"
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1001
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "limite_ms"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Máximo permitido"
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    }
+  ]
+}

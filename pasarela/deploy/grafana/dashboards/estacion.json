@@ -1,0 +1,1149 @@
+{
+  "uid": "pbl2-estacion",
+  "title": "Estación · Detalle",
+  "tags": [
+    "pbl2",
+    "pasarela"
+  ],
+  "timezone": "Europe/Madrid",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "5s",
+  "schemaVersion": 41,
+  "version": 1,
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "estacion",
+        "label": "Estación",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "influxdb"
+        },
+        "refresh": 2,
+        "query": {
+          "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"planta\", tag: \"estacion\", predicate: (r) => r._measurement == \"senal\", start: -30d)"
+        },
+        "definition": "estaciones con señales en los últimos 30 días",
+        "current": {
+          "text": "backcover",
+          "value": "backcover"
+        },
+        "includeAll": false,
+        "multi": false,
+        "sort": 1
+      },
+      {
+        "name": "senal",
+        "label": "Señales",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "influxdb"
+        },
+        "refresh": 2,
+        "query": {
+          "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"planta\", tag: \"senal\", predicate: (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r._field == \"valor_b\" and (r.senal =~ /^(es|alarmas)\\// or r.senal == \"estado/app_alarma\" or r.senal == \"estado/emergencia\" or r.senal == \"estado/app_rearme_requerido\"), start: -30d)"
+        },
+        "definition": "entradas, salidas y alarmas de la estación elegida",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "includeAll": true,
+        "multi": true,
+        "sort": 1
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Volver a la planta",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/pbl2-planta/planta",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 23,
+      "type": "row",
+      "title": "Estado actual de la estación",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "Comunicación con el PLC",
+      "description": "Llegan datos si la pasarela ha recibido algo del PLC dentro del tiempo máximo (1 s). No dice si el PLC está encendido.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -15s)\n  |> filter(fn: (r) => r._measurement == \"plc\" and r.estacion == \"${estacion}\" and r._field == \"en_linea\")\n  |> last()\n  |> toInt()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "llegan datos",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "no llegan datos",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "pasarela parada",
+                  "color": "#80808033",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "noValue": "sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 25,
+      "type": "stat",
+      "title": "Estado",
+      "description": "Códigos de FB_HMI_Back (TL_Estado).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r.senal == \"estado/estado_general\" and r._field == \"valor_i\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Seta pulsada",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Emergencia / rearme",
+                  "color": "red",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Fallo RFID",
+                  "color": "red",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Manual",
+                  "color": "blue",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Parada",
+                  "color": "text",
+                  "index": 4
+                },
+                "5": {
+                  "text": "Lista",
+                  "color": "text",
+                  "index": 5
+                },
+                "6": {
+                  "text": "Ciclo en marcha",
+                  "color": "green",
+                  "index": 6
+                },
+                "7": {
+                  "text": "Palet en estación",
+                  "color": "green",
+                  "index": 7
+                },
+                "8": {
+                  "text": "Aplicando",
+                  "color": "green",
+                  "index": 8
+                }
+              }
+            }
+          ],
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "Palet",
+      "description": "",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r.senal == \"palet/id\" and r._field == \"valor_i\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "ninguno",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 27,
+      "type": "stat",
+      "title": "Piezas",
+      "description": "",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 13,
+        "y": 1,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r.senal == \"proceso/cnt_total\" and r._field == \"valor_i\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [],
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 28,
+      "type": "stat",
+      "title": "Último ciclo",
+      "description": "",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r.senal == \"proceso/t_ciclo_ms\" and r._field == \"valor_i\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "mappings": [],
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "Última estancia",
+      "description": "",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r.senal == \"proceso/t_estancia_ms\" and r._field == \"valor_i\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "mappings": [],
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 30,
+      "type": "row",
+      "title": "Entradas y salidas de la estación",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 31,
+      "type": "state-timeline",
+      "title": "Entradas (I) y salidas (Q) desde el DB8 (BackCover)",
+      "description": "Entradas (I) y salidas (Q) de BackCover leídas del DB8 no optimizado (bytes DB8.DBB0 y DB8.DBB2, separados en bits). Verde = 1; el color se mantiene hasta el siguiente cambio. Sin datos: el puente no está pidiendo DB8.DBB0/DBB2 (variables_backcover_db8.txt).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"date\"\nf = (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and r.estacion == \"${estacion}\" and (r.senal == \"db8/dbb0\" or r.senal == \"db8/dbb2\")\nantes = from(bucket: \"planta\")\n  |> range(start: date.sub(d: 10m, from: v.timeRangeStart), stop: v.timeRangeStart)\n  |> filter(fn: f)\n  |> last()\n  |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ndentro = from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: f)\nbytes = union(tables: [antes, dentro])\n  |> keep(columns: [\"_time\", \"_value\", \"senal\"])\nbit = (s, m, n) => bytes\n  |> filter(fn: (r) => r.senal == s)\n  |> map(fn: (r) => ({_time: r._time, senal: n, _value: r._value / m % 2}))\nunion(tables: [\n    bit(s: \"db8/dbb0\", m: 1, n: \"I0.0 · Cilindro arriba\"),\n    bit(s: \"db8/dbb0\", m: 2, n: \"I0.1 · Cilindro abajo\"),\n    bit(s: \"db8/dbb0\", m: 4, n: \"I0.2 · Separador cerrado\"),\n    bit(s: \"db8/dbb0\", m: 8, n: \"I0.3 · Separador abierto\"),\n    bit(s: \"db8/dbb0\", m: 16, n: \"I0.4 · Almacén con tapas\"),\n    bit(s: \"db8/dbb0\", m: 64, n: \"I0.6 · Hay cubierta front\"),\n    bit(s: \"db8/dbb0\", m: 128, n: \"I0.7 · Hay cubierta back\"),\n    bit(s: \"db8/dbb2\", m: 1, n: \"Q0.0 · Subir cilindro\"),\n    bit(s: \"db8/dbb2\", m: 2, n: \"Q0.1 · Bajar cilindro\"),\n    bit(s: \"db8/dbb2\", m: 4, n: \"Q0.2 · Cerrar separador\"),\n    bit(s: \"db8/dbb2\", m: 8, n: \"Q0.3 · Abrir separador\"),\n    bit(s: \"db8/dbb2\", m: 16, n: \"Q0.4 · Abrir freno cilindro\")])\n  |> group(columns: [\"senal\"])\n  |> sort(columns: [\"_time\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "sí",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "no",
+                  "color": "#8080801A",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "displayName": "${__field.labels.senal}",
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 32,
+      "type": "state-timeline",
+      "title": "Entradas (I) y salidas (Q) desde el DB910 (cuando esté cargado)",
+      "description": "Cada fila es una entrada o salida del UDT de la estación, con su dirección. Verde = 1; el color se mantiene hasta el siguiente cambio. Con el desplegable «Señales» de arriba se pueden quitar filas.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"dict\"\nnb = [\"es/cilindro_arriba\": \"I0.0 · Cilindro arriba\", \"es/cilindro_abajo\": \"I0.1 · Cilindro abajo\", \"es/separador_cerrado\": \"I0.2 · Separador cerrado\", \"es/separador_abierto\": \"I0.3 · Separador abierto\", \"es/hay_tapas\": \"I0.4 · Almacén con tapas\", \"es/hay_cubierta_front\": \"I0.6 · Hay cubierta front\", \"es/hay_cubierta_back\": \"I0.7 · Hay cubierta back\", \"es/subir_cilindro\": \"Q0.0 · Subir cilindro\", \"es/bajar_cilindro\": \"Q0.1 · Bajar cilindro\", \"es/cerrar_separador\": \"Q0.2 · Cerrar separador\", \"es/abrir_separador\": \"Q0.3 · Abrir separador\", \"es/freno_abierto\": \"Q0.4 · Abrir freno\", \"alarmas/atasco\": \"Atasco\", \"alarmas/almacen_vacio\": \"Almacén de tapas vacío\", \"alarmas/tapa_no_cayo\": \"La tapa no cayó\", \"estado/app_alarma\": \"Alarma de la aplicación\", \"estado/emergencia\": \"Emergencia\", \"estado/app_rearme_requerido\": \"Rearme requerido\"]\nf = (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r._field == \"valor_b\" and r.senal =~ /^es\\// and contains(value: r.senal, set: ${senal:json})\nantes = from(bucket: \"planta\")\n  |> range(start: -30d, stop: v.timeRangeStart)\n  |> filter(fn: f)\n  |> last()\n  |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ndentro = from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: f)\nunion(tables: [antes, dentro])\n  |> keep(columns: [\"_time\", \"_value\", \"senal\"])\n  |> group(columns: [\"senal\"])\n  |> sort(columns: [\"_time\"])\n  |> toInt()\n  |> map(fn: (r) => ({r with senal: dict.get(dict: nb, key: r.senal, default: r.senal)}))\n  |> group(columns: [\"senal\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "sí",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "no",
+                  "color": "#8080801A",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "displayName": "${__field.labels.senal}",
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 33,
+      "type": "row",
+      "title": "Alarmas",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 34,
+      "type": "state-timeline",
+      "title": "Alarmas en el tiempo",
+      "description": "Rojo mientras la alarma está activa.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "import \"dict\"\nnb = [\"es/cilindro_arriba\": \"I0.0 · Cilindro arriba\", \"es/cilindro_abajo\": \"I0.1 · Cilindro abajo\", \"es/separador_cerrado\": \"I0.2 · Separador cerrado\", \"es/separador_abierto\": \"I0.3 · Separador abierto\", \"es/hay_tapas\": \"I0.4 · Almacén con tapas\", \"es/hay_cubierta_front\": \"I0.6 · Hay cubierta front\", \"es/hay_cubierta_back\": \"I0.7 · Hay cubierta back\", \"es/subir_cilindro\": \"Q0.0 · Subir cilindro\", \"es/bajar_cilindro\": \"Q0.1 · Bajar cilindro\", \"es/cerrar_separador\": \"Q0.2 · Cerrar separador\", \"es/abrir_separador\": \"Q0.3 · Abrir separador\", \"es/freno_abierto\": \"Q0.4 · Abrir freno\", \"alarmas/atasco\": \"Atasco\", \"alarmas/almacen_vacio\": \"Almacén de tapas vacío\", \"alarmas/tapa_no_cayo\": \"La tapa no cayó\", \"estado/app_alarma\": \"Alarma de la aplicación\", \"estado/emergencia\": \"Emergencia\", \"estado/app_rearme_requerido\": \"Rearme requerido\"]\nf = (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r._field == \"valor_b\" and (r.senal =~ /^alarmas\\// or r.senal == \"estado/app_alarma\" or r.senal == \"estado/emergencia\" or r.senal == \"estado/app_rearme_requerido\") and contains(value: r.senal, set: ${senal:json})\nantes = from(bucket: \"planta\")\n  |> range(start: -30d, stop: v.timeRangeStart)\n  |> filter(fn: f)\n  |> last()\n  |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ndentro = from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: f)\nunion(tables: [antes, dentro])\n  |> keep(columns: [\"_time\", \"_value\", \"senal\"])\n  |> group(columns: [\"senal\"])\n  |> sort(columns: [\"_time\"])\n  |> toInt()\n  |> map(fn: (r) => ({r with senal: dict.get(dict: nb, key: r.senal, default: r.senal)}))\n  |> group(columns: [\"senal\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "sí",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "no",
+                  "color": "#8080801A",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "displayName": "${__field.labels.senal}",
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "ALARMA",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "no",
+                        "color": "#8080801A",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 35,
+      "type": "row",
+      "title": "Tiempos y producción",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "Tiempo de ciclo y de estancia",
+      "description": "Un punto por palet. La diferencia entre estancia y ciclo es lo que el palet está en la estación sin que la aplicación trabaje (posicionar, leer RFID, evacuar).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "f = (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r._field == \"valor_i\" and (r.senal == \"proceso/t_ciclo_ms\" or r.senal == \"proceso/t_estancia_ms\") and r._value > 0\nantes = from(bucket: \"planta\")\n  |> range(start: -30d, stop: v.timeRangeStart)\n  |> filter(fn: f)\n  |> last()\n  |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ndentro = from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: f)\nunion(tables: [antes, dentro])\n  |> keep(columns: [\"_time\", \"_value\", \"senal\"])\n  |> group(columns: [\"senal\"])\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with serie: if r.senal == \"proceso/t_ciclo_ms\" then \"Tiempo de ciclo\" else \"Estancia del palet\"}))\n  |> drop(columns: [\"senal\"])\n  |> group(columns: [\"serie\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "displayName": "${__field.labels.serie}",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "showPoints": "always",
+            "pointSize": 5,
+            "lineWidth": 1,
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "min",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 37,
+      "type": "piechart",
+      "title": "Piezas OK / NOK",
+      "description": "Contadores de la estación desde la última puesta a cero en la HMI.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and r._field == \"valor_i\" and (r.senal == \"proceso/cnt_ok\" or r.senal == \"proceso/cnt_nok\"))\n  |> last()\n  |> map(fn: (r) => ({fila: \"x\", k: if r.senal == \"proceso/cnt_ok\" then \"OK\" else \"NOK\", _value: r._value}))\n  |> group()\n  |> pivot(rowKey: [\"fila\"], columnKey: [\"k\"], valueColumn: \"_value\")\n  |> drop(columns: [\"fila\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "OK"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "NOK"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "displayLabels": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 38,
+      "type": "row",
+      "title": "Comunicaciones y alarmas de esta estación",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "Datagramas por minuto: recibidos (A) y perdidos (B)",
+      "description": "Incremento por minuto de los contadores del conector UDP.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"plc\" and r.estacion == \"${estacion}\" and r._field == \"recibidos\")\n  |> aggregateWindow(every: 1m, fn: last, createEmpty: false)\n  |> difference(nonNegative: true)\n  |> keep(columns: [\"_time\", \"_value\"])"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: \"planta\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"plc\" and r.estacion == \"${estacion}\" and r._field == \"perdidos\")\n  |> aggregateWindow(every: 1m, fn: last, createEmpty: false)\n  |> difference(nonNegative: true)\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "recibidos"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "perdidos"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 40,
+      "type": "table",
+      "title": "Alarmas activas de la estación",
+      "description": "",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 44,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "proc = from(bucket: \"planta\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_b\" and r.estacion == \"${estacion}\" and (r.senal =~ /^alarmas\\// or r.senal == \"estado/app_alarma\" or r.senal == \"estado/emergencia\"))\n  |> last()\n  |> filter(fn: (r) => r._value == true)\n  |> map(fn: (r) => ({_time: r._time, origen: \"Proceso\", estacion: r.estacion, alarma: r.senal}))\ncom = from(bucket: \"planta\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r._field == \"activa\" and r.estacion == \"${estacion}\")\n  |> last()\n  |> filter(fn: (r) => r._value == true)\n  |> map(fn: (r) => ({_time: r._time, origen: \"Comunicación\", estacion: r.estacion, alarma: r.tipo + \" · \" + r.senal}))\nunion(tables: [proc, com])\n  |> group()\n  |> sort(columns: [\"_time\"], desc: true)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "noValue": "Sin alarmas activas"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "origen"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Origen"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Proceso": {
+                        "color": "orange",
+                        "index": 0
+                      },
+                      "Comunicación": {
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_time"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Desde"
+              },
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "estacion"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Estación"
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "alarma"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Alarma"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    }
+  ]
+}
