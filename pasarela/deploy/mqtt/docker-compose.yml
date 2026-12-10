@@ -1,0 +1,43 @@
+# Broker MQTT de la pasarela (tarea 2.6): la salida MQTT publica aquí y el alimentador se suscribe.
+# Uso: bash preparar.sh && docker compose up -d
+# Las contraseñas vienen de .env, que no se versiona. Si falta una, Compose se detiene.
+
+name: pbl2-mqtt
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    restart: unless-stopped
+    environment:
+      MQTT_CLAVE_PASARELA: "${MQTT_CLAVE_PASARELA:?falta en .env}"
+      MQTT_CLAVE_ALIMENTADOR: "${MQTT_CLAVE_ALIMENTADOR:?falta en .env}"
+    # Mosquitto solo acepta contraseñas cifradas: el fichero se rehace en cada arranque a partir de .env.
+    # passwd y acl se dejan con dueño mosquitto y permisos 600: las versiones nuevas no cargan otros.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        f=/mosquitto/data/passwd
+        rm -f "$$f"
+        mosquitto_passwd -c -b "$$f" pasarela "$$MQTT_CLAVE_PASARELA"
+        mosquitto_passwd -b "$$f" alimentador "$$MQTT_CLAVE_ALIMENTADOR"
+        cp /mosquitto/config/acl.origen /mosquitto/data/acl
+        chown mosquitto:mosquitto "$$f" /mosquitto/data/acl
+        chmod 0600 "$$f" /mosquitto/data/acl
+        exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
+    ports:
+      - "${IP_PUBLICADA:-127.0.0.1}:1883:1883"
+    volumes:
+      - "./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"
+      - "./acl:/mosquitto/config/acl.origen:ro"
+      - "mosquitto-datos:/mosquitto/data"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "nc -z 127.0.0.1 1883"
+      interval: 30s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mosquitto-datos:

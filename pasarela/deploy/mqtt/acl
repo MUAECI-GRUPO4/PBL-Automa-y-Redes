@@ -1,0 +1,12 @@
+# Qué puede hacer cada usuario. Sin usuario no se entra (allow_anonymous false en mosquitto.conf).
+# Lo que no aparece aquí está prohibido: el broker lo ignora sin avisar al cliente.
+
+# La salida MQTT de la pasarela: solo publica
+user pasarela
+topic write cplab/#
+topic write pasarela/#
+
+# El alimentador de InfluxDB: solo lee
+user alimentador
+topic read cplab/#
+topic read pasarela/#

@@ -1,1 +1,3 @@
 # Dependencias con versión fija (se añaden al usarlas, p. ej. asyncua==x.y.z).
+# Salida MQTT (src/outputs/mqtt.py)
+paho-mqtt==2.1.0
