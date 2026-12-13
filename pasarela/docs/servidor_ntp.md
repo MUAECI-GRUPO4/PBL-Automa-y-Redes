@@ -1,83 +1,127 @@
 # Servidor NTP de la planta (2.4)
 
-Los 4 PLC (Cámara, BackCover, Prensa y Out) piden la hora a este servidor por NTP. Así sus relojes coinciden entre sí y con el de la pasarela, que es lo que necesitan las marcas de tiempo de origen del datagrama y la trazabilidad (`FB_Trazabilidad`).
+Servicio de hora para la red de planta: los cuatro PLC (Cámara, BackCover, Prensa y Out) sincronizan su reloj con el servidor central mediante NTP. Se despliega en el servidor central junto al resto de servicios de la pasarela.
 
-| Fichero | Qué es |
+| Fichero | Contenido |
 |---|---|
-| `deploy/ntp/servidor_ntp.py` | El servidor: unas 20 líneas, solo con la biblioteca estándar de Python |
-| `deploy/ntp/docker-compose.yml` | Lo arranca como servicio en el servidor central, con rearranque automático |
+| `deploy/ntp/servidor_ntp.py` | Servidor SNTP, 21 líneas con la biblioteca estándar de Python |
+| `deploy/ntp/docker-compose.yml` | Servicio `pbl2-ntp` del servidor central |
 
-## Por qué así
+## 1. Motivación
 
-- **En el servidor central**, no en un portátil: tiene que estar encendido siempre que lo estén los PLC. Hasta el 11/12 hacía de servidor el portátil de godzilin, con chrony.
-- **Un servidor propio y mínimo**, en lugar de chrony o ntpd: se lee entero en un minuto y se puede explicar línea a línea. No corrige ningún reloj: solo contesta con la hora que ya tiene el servidor central.
-- **Fuera del núcleo de datos**: es otro servicio, como el broker MQTT. Si el núcleo se cae, los PLC siguen teniendo hora.
+La pasarela trabaja con dos marcas de tiempo por señal (`contratos.md`, apartado 1, D1):
 
-## Cómo funciona
+- `ts_origin`: instante en que el PLC toma el valor, con el reloj del PLC.
+- `ts_rx`: instante en que el valor llega a la pasarela, con el reloj del servidor central.
 
-NTP va por UDP, en el puerto 123. El PLC envía una petición de 48 bytes y el servidor contesta con otros 48 que llevan su hora. El programa repite siempre lo mismo:
+Estas dos marcas solo son comparables si ambos relojes tienen la misma base de tiempo. Hace falta para:
+
+- **La latencia** de cada señal, `ts_rx − ts_origin`, que es una de las medidas de la 2.12.
+- **El orden de los datos** de los cuatro PLC en InfluxDB, que se guardan con `ts_origin`, y las marcas de `FB_Trazabilidad`.
+
+El reloj de un S7-1500 sin sincronizar deriva: el 11/12/2026 el PLC de BackCover iba 16 s atrasado respecto a los demás, un error varios órdenes de magnitud mayor que la resolución de las marcas (1 ms).
+
+Se elige NTP [1] porque:
+
+- **Los S7-1500 lo traen de serie:** la CPU lleva un cliente NTP que se activa en la configuración de hardware, sin programa en el PLC.
+- **No necesita otra red:** va sobre UDP por la red Ethernet que ya une los PLC con el servidor central.
+- **La precisión basta:** en una red local es del orden de 1 ms, igual que la resolución de `ts_origin` y `ts_rx`. PTP (IEEE 1588 [3]) llega a microsegundos, pero exige soporte en el hardware de red y no aporta nada a este uso.
+
+## 2. Diseño
+
+```
+servidores NTP públicos ──(red IT)──► servidor central ──(red OT, UDP 123)──► 4 PLC
+                                       reloj del sistema    servidor_ntp.py
+```
+
+- **Fuente de hora:** el reloj del sistema del servidor central, que el sistema operativo mantiene sincronizado con servidores públicos por la red IT (por ejemplo, `systemd-timesyncd`). El servicio no corrige ningún reloj; solo publica el del servidor en la red de planta.
+- **Servidor SNTP mínimo [2]** en lugar de un servidor completo (chrony, ntpd): la función que se necesita es solo responder a peticiones, el código se puede revisar entero y no añade dependencias (`contexto/comun/estilo.md`: biblioteca estándar).
+- **Servicio independiente:** está fuera del núcleo de datos y de las salidas. Un fallo de la pasarela no deja a los PLC sin hora, ni al revés.
+- **Solo lectura:** el servicio no accede a los PLC (O1); son ellos quienes le piden la hora.
+
+## 3. Funcionamiento
+
+NTP usa UDP en el puerto 123. Cada petición y cada respuesta es un paquete de 48 bytes [1, sec. 7.3]. El servidor:
 
 1. Espera una petición en el puerto 123.
-2. Si no viene de la red de la planta (`172.21.x.x`) o mide menos de 48 bytes, la ignora.
-3. Apunta la hora de llegada, monta la respuesta y la envía al PLC.
+2. Descarta las que no vienen de la red de planta (`172.21.0.0/16`) o tienen menos de 48 bytes.
+3. Registra la hora de llegada, construye la respuesta y la envía al origen.
 
-NTP cuenta los segundos desde el 1/1/1900 y Python (`time.time()`), desde el 1/1/1970. Por eso a cada hora se le suman 2 208 988 800 s. Cada marca de tiempo ocupa 8 bytes: 4 para los segundos enteros y 4 para la fracción, en unidades de 1/2³² s (`hora_ntp`).
+Las marcas de tiempo NTP cuentan desde el 1/1/1900 y las de Python (`time.time()`), desde el 1/1/1970: la diferencia es de 2 208 988 800 s. Cada marca ocupa 8 bytes, 4 de segundos y 4 de fracción en unidades de 2⁻³² s (función `hora_ntp`).
 
-Respuesta (big-endian):
+Campos de la respuesta (big-endian):
 
-| Bytes | Campo | Valor que se envía |
+| Bytes | Campo | Valor |
 |---|---|---|
-| 0 | Salto (2 bits), versión (3 bits) y modo (3 bits) | Salto 0 (sin aviso), la misma versión que la petición y modo 4 (servidor) |
-| 1 | Estrato | 2: a un paso de un reloj de referencia, a través del reloj del servidor central |
-| 2 | Intervalo de consulta | 6 (2⁶ = 64 s) |
-| 3 | Precisión | `0xEC` = −20 (2⁻²⁰ s ≈ 1 µs) |
-| 4–11 | Retardo y dispersión hasta la referencia | 0 |
-| 12–15 | Identificador de la referencia | `LOCL` (reloj local) |
-| 16–23 | Última vez que se puso en hora | La hora de llegada |
-| 24–31 | Origen | Los bytes 40–47 de la petición (la hora de envío del PLC, devuelta sin tocar) |
-| 32–39 | Llegada | La hora a la que llegó la petición |
-| 40–47 | Salida | La hora justo antes de enviar la respuesta |
+| 0 | LI, VN y modo | LI = 0 (sin aviso de segundo intercalar), VN copiado de la petición, modo 4 (servidor) |
+| 1 | Estrato | 2 |
+| 2 | Intervalo de sondeo | 6 (2⁶ s = 64 s) |
+| 3 | Precisión | −20 (2⁻²⁰ s ≈ 1 µs) |
+| 4–7 | Retardo raíz | 0 |
+| 8–11 | Dispersión raíz | 0 |
+| 12–15 | Identificador de referencia | `LOCL` |
+| 16–23 | Marca de referencia | hora de llegada |
+| 24–31 | Marca de origen | bytes 40–47 de la petición (hora de envío del cliente) |
+| 32–39 | Marca de recepción | hora de llegada |
+| 40–47 | Marca de transmisión | hora de envío de la respuesta |
 
-Con sus horas de envío y recepción y las de llegada y salida del servidor, el PLC calcula el retardo de la red y su desfase, y corrige su reloj. Si el campo de origen no coincide con lo que envió, descarta la respuesta. Por eso se devuelve tal cual.
+Con las cuatro marcas (envío y recepción en el cliente, llegada y salida en el servidor), el cliente calcula el retardo de ida y vuelta y su desfase [1, sec. 8]. El cliente descarta la respuesta si la marca de origen no coincide con la que envió, por eso se devuelve sin modificar.
 
-## De dónde sale la hora
+## 4. Despliegue
 
-Del reloj del sistema del servidor central. El servidor tiene que tenerlo en hora por su lado, por ejemplo con `systemd-timesyncd` (viene activo en Ubuntu) contra internet por la red IT. Se comprueba con `timedatectl`, que debe decir `System clock synchronized: yes`. Si el servidor no llega a internet, los PLC y la pasarela siguen coincidiendo entre sí, pero no con la hora real.
-
-## Puesta en marcha
-
-En el servidor central:
+En el servidor central, desde `pasarela/deploy/ntp`:
 
 ```bash
-cd pasarela/deploy/ntp
 docker compose up -d
 ```
 
-La primera vez descarga la imagen `python:3.12.16-alpine3.25` (versión fija, como el resto de servicios). El contenedor usa la red del propio equipo (`network_mode: host`). Así ve la IP real de cada PLC y escucha en el puerto 123 de todas sus interfaces. Sin Docker basta con `sudo python3 servidor_ntp.py`: hace falta `sudo` porque el puerto 123 es privilegiado.
+- **Imagen:** `python:3.12.16-alpine3.25`, con versión fija como el resto de servicios.
+- **Red:** el contenedor usa la red del equipo (`network_mode: host`). Así recibe la IP real de cada PLC, necesaria para el filtro por red, y no crea otra red de Docker.
+- **Sin Docker:** `sudo python3 servidor_ntp.py`. El puerto 123 es privilegiado.
 
-El puerto 123 tiene que estar libre. Si el servidor ya tiene chrony o ntpd sirviendo la hora a otros equipos, hay que pararlo. `systemd-timesyncd` no molesta, porque solo pide la hora y no escucha en ese puerto.
+Requisitos del servidor central:
 
-## En los PLC
+- **Reloj sincronizado:** `timedatectl` debe indicar `System clock synchronized: yes`.
+- **Puerto UDP 123 libre:** no puede haber otro servidor NTP (chrony o ntpd en modo servidor). `systemd-timesyncd` es solo cliente y no lo ocupa.
+- **IP fija** en la interfaz de la red de planta.
 
-Los 4 PLC piden la hora a `172.21.0.200`, la IP que tenía el portátil. Si el servidor central lleva esa IP en su interfaz de la red de planta, no hay que tocar TIA. Si lleva otra, hay que cambiarla en los 4 PLC: en `PLC_Camara` (FW V2.9) está en *Time of day* de la CPU; en los otros tres (V2.8), en *PROFINET interface > Time-of-day synchronization*.
+## 5. Configuración de los PLC
 
-## Comprobarlo
+Los cuatro PLC del proyecto tienen como servidor NTP `172.21.0.200`. Si el servidor central usa esa dirección en la red de planta, no hay que cambiar nada en TIA Portal. Si usa otra, hay que cambiarla en los cuatro PLC y descargar la configuración de hardware:
 
-Desde un equipo de la red de planta (172.21.x.x) que tenga chrony:
+- **`PLC_Camara` (firmware V2.9):** en *Time of day* de la CPU.
+- **Los otros tres (V2.8):** en *PROFINET interface > Time-of-day synchronization*.
+
+## 6. Verificación
+
+Desde un equipo de la red de planta con chrony:
 
 ```bash
 chronyd -Q -f /dev/null 'server 172.21.0.200 iburst'
 ```
 
-Debe imprimir `System clock wrong by <desfase> seconds (ignored)`. Solo consulta: no cambia el reloj del equipo.
+La salida `System clock wrong by <desfase> seconds (ignored)` confirma que el servidor responde y que la respuesta es válida. La orden solo consulta: no modifica el reloj del equipo.
 
-## Límites
+En los PLC, el estado de la sincronización aparece en el diagnóstico online de la CPU (*Online & diagnostics > Time of day*).
 
-- Contesta peticiones de una en una. Sobra para 4 PLC que preguntan cada pocos segundos o minutos.
-- Sin autenticación: cualquiera en la red de planta puede pedir la hora, y solo puede hacer eso. Desde fuera de `172.21.x.x` no contesta.
-- No avisa si el reloj del servidor central se desincroniza: siempre envía salto 0 y estrato 2.
+## 7. Limitaciones
 
-## Probado
+- **Una petición cada vez:** atiende las peticiones de forma secuencial, suficiente para cuatro clientes con intervalos de segundos o más.
+- **Sin autenticación:** cualquier equipo de la red de planta puede consultar la hora, y solo eso. Fuera de `172.21.0.0/16` no responde.
+- **Estado fijo:** anuncia siempre LI = 0 y estrato 2. Si el servidor central pierde la sincronización, los PLC no lo detectan; hay que vigilarlo con `timedatectl`.
 
-- 13/12/2026, en un portátil: el servidor, con otro puerto y otra red permitida, contesta a `chronyd -Q`, que acepta la respuesta (desfase de 27 µs en Python local y de 61 µs dentro de la imagen `python:3.12.16-alpine3.25`). `docker compose config` valida el fichero de Compose.
-- **Sin probar** en el servidor central ni con los PLC reales.
+## 8. Pruebas
+
+| Fecha | Prueba | Resultado |
+|---|---|---|
+| 13/12/2026 | `chronyd -Q` contra el servidor en un equipo de desarrollo, en otro puerto y con el filtro abierto a la red local | Respuesta aceptada; desfase de 27 µs (Python local) y 61 µs (imagen `python:3.12.16-alpine3.25`) |
+| 13/12/2026 | `docker compose config` | Fichero válido |
+| Pendiente | Servidor central y sincronización de los cuatro PLC | Sin probar |
+
+## Referencias
+
+[1] D. Mills, J. Martin, J. Burbank y W. Kasch, "Network Time Protocol Version 4: Protocol and Algorithms Specification," IETF, RFC 5905, jun. 2010.
+
+[2] D. Mills, "Simple Network Time Protocol (SNTP) Version 4 for IPv4, IPv6 and OSI," IETF, RFC 4330, ene. 2006.
+
+[3] *IEEE Standard for a Precision Clock Synchronization Protocol for Networked Measurement and Control Systems*, IEEE Std 1588-2019, 2020.
