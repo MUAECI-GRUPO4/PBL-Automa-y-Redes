@@ -1,0 +1,10 @@
+# PLC que atiende el conector de adquisición (src/acq/udp_multi.py). Uno por fila.
+# estacion: nombre en los path (cplab/<estacion>/...) · plc_id: camara 1, backcover 2, prensa 3, out 4
+# ip: la del PLC; el conector reparte los datagramas por la IP de origen
+# variables: fichero con las variables a pedir (formato de config/variables/), relativo a esta carpeta
+# Todos los PLC envían a la misma IP y puerto de la pasarela (Ip_pasarela y Puerto de FB_Telemetria).
+estacion,plc_id,ip,variables
+out,4,172.21.10.1,variables/variables_out.txt
+backcover,2,172.21.6.1,variables/variables_backcover_db8.txt
+# camara,1,<IP por confirmar>,variables/variables_camara.txt
+# prensa,3,<IP por confirmar>,variables/variables_prensa.txt
