@@ -15,6 +15,11 @@ de variables. Si cambian, se aplica solo lo que ha cambiado, sin parar el servic
     señales de los PLC que ya no están (si no, saldrían para siempre como alarma)
 Si el fichero nuevo tiene un error, se registra y se sigue con la configuración anterior.
 
+Una salida que falla no arrastra a las demás: si al arrancar el servicio no se puede cargar (error de sintaxis,
+librería que falta), da un error o no termina de arrancar en `arranque_salida_max_s`, se deja fuera, se apunta en
+`errores_salida` de /salud y el resto sigue. Lo que no se puede aislar dentro de un proceso es una salida que lo
+termine entero: entonces lo vuelve a arrancar Docker.
+
 Secretos solo por variables de entorno (MQTT_CLAVE, PLC_USUARIO, PLC_CLAVE); en el INI se puede usar ${VAR}.
 Salud en HTTP (GET /salud, JSON): la usa la comprobación de salud del contenedor y sirve para diagnosticar.
 
@@ -85,6 +90,8 @@ def fabrica(nombre: str):
         if e.name != f"outputs.{nombre}":
             raise ValueError(f"la salida {nombre} necesita {e.name}, que no está instalado") from None
         raise ValueError(f"salida desconocida: {nombre} (no existe src/outputs/{nombre}.py)") from None
+    except (Exception, SystemExit) as e:        # error de sintaxis, fallo o sys.exit() al importar
+        raise ValueError(f"la salida {nombre} no se puede cargar: {type(e).__name__}: {e}") from e
     if not callable(getattr(modulo, "crear", None)):
         raise ValueError(f"src/outputs/{nombre}.py no tiene la función crear(opciones, base)")
     return modulo.crear
@@ -95,8 +102,44 @@ def _ruta(base: str, ruta: str) -> str:
     return ruta if os.path.isabs(ruta) else os.path.normpath(os.path.join(base, ruta))
 
 
-def leer_config(ruta: str) -> dict:
-    """INI -> dict con lo que usa el servicio. Lanza ValueError con un mensaje claro si algo falta o no vale."""
+def con_limite(fn, segundos: float, cancelar: threading.Event | None = None, al_llegar_tarde=None):
+    """Ejecuta fn() y devuelve su resultado, sin esperar más de `segundos` (ni más allá de `cancelar`).
+    Python no puede matar un hilo: si fn() se queda colgada, su hilo se abandona. Si termina después, se llama a
+    al_llegar_tarde(resultado) para deshacer lo que haya hecho."""
+    resultado: dict = {}
+    hecho, abandonado, lock = threading.Event(), threading.Event(), threading.Lock()
+
+    def ejecutar():
+        try:
+            resultado["valor"] = fn()
+        except (Exception, SystemExit) as e:
+            resultado["error"] = e
+        with lock:
+            hecho.set()
+            tarde = abandonado.is_set()
+        if tarde and "valor" in resultado and al_llegar_tarde:
+            try:
+                al_llegar_tarde(resultado["valor"])
+            except Exception:
+                log.exception("fallo deshaciendo una operación que terminó tarde")
+
+    threading.Thread(target=ejecutar, name="con_limite", daemon=True).start()
+    fin = time.monotonic() + segundos
+    while not hecho.wait(0.1):
+        if time.monotonic() >= fin or (cancelar is not None and cancelar.is_set()):
+            with lock:
+                if not hecho.is_set():
+                    abandonado.set()
+                    raise TimeoutError(f"no ha terminado en {segundos:g} s")
+    if "error" in resultado:
+        raise resultado["error"]
+    return resultado["valor"]
+
+
+def leer_config(ruta: str, estricta: bool = True) -> dict:
+    """INI -> dict con lo que usa el servicio. Lanza ValueError con un mensaje claro si algo falta o no vale.
+    `estricta` (cambios en directo): también si alguna salida no se puede cargar, y así se mantiene la configuración
+    anterior. Al arrancar no hay anterior: esa salida se queda fuera y las demás arrancan."""
     cp = configparser.ConfigParser(interpolation=None)
     if not cp.read(ruta, encoding="utf-8"):
         raise ValueError(f"no se puede leer {ruta}")
@@ -109,8 +152,13 @@ def leer_config(ruta: str) -> dict:
     if adq.get("conector", "udp_multi") != "udp_multi":
         raise ValueError(f"conector de adquisición desconocido: {adq.get('conector')!r} (hay: udp_multi)")
     activas = [s.strip() for s in seccion("salidas").get("activas", "").split(",") if s.strip()]
-    for nombre in activas:
-        fabrica(nombre)                         # comprueba que existe antes de aplicar nada
+    limite = float(general.get("arranque_salida_max_s", 20))
+    if estricta:
+        for nombre in activas:
+            try:
+                con_limite(lambda n=nombre: fabrica(n), limite)
+            except TimeoutError as e:
+                raise ValueError(f"la salida {nombre} no se puede cargar: {e}") from None
     plcs = _ruta(base, adq.get("plcs", "plcs.csv"))
     confs = cargar_plcs(plcs)
     return {
@@ -119,6 +167,7 @@ def leer_config(ruta: str) -> dict:
         "tiempo_max_ms": int(general.get("tiempo_max_ms", 1000)),
         "puerto_salud": int(general.get("puerto_salud", 8000)),
         "revisar_s": float(general.get("revisar_config_s", 2)),
+        "arranque_salida_max_s": limite,
         "adquisicion": {"plcs": plcs, "host": adq.get("host", "0.0.0.0"), "puerto": int(adq.get("puerto", 5000)),
                         "periodo_ms": int(adq.get("periodo_ms", 100))},
         "confs_plc": confs,
@@ -162,13 +211,13 @@ class Servicio:
 
     # --- ciclo de vida ---
     def arrancar(self) -> None:
-        conf = leer_config(self.ruta_ini)          # el primer error sí para el servicio: no hay nada que mantener
+        conf = leer_config(self.ruta_ini, estricta=False)    # sin INI o sin PLC válidos no hay nada que arrancar
         logging.getLogger().setLevel(conf["log_level"])
         self.nucleo = Nucleo(tiempo_max_ms=conf["tiempo_max_ms"], perdidos=self._perdidos)
         self.nucleo.start()
-        self._aplicar(conf)
-        self._http = crear_http(self, conf["puerto_salud"])
+        self._http = crear_http(self, conf["puerto_salud"])      # antes que las salidas: /salud dice cuál falla
         threading.Thread(target=self._http.serve_forever, name="salud_http", daemon=True).start()
+        self._aplicar(conf)
         log.info("servicio en marcha: salud en http://0.0.0.0:%d/salud", conf["puerto_salud"])
 
     def ejecutar(self) -> None:
@@ -195,6 +244,7 @@ class Servicio:
         log.info("parando el servicio")
         if getattr(self, "_http", None):
             self._http.shutdown()
+            self._http.server_close()
         if self.conector:
             self.conector.stop()
         for nombre in list(self.salidas):
@@ -240,6 +290,8 @@ class Servicio:
                      ", ".join(sorted(ahora - antes)) or "ninguno", ", ".join(sorted(antes - ahora)) or "ninguno")
 
     def _aplicar_salidas(self, conf: dict) -> None:
+        for nombre in [n for n in self.errores_salida if n not in conf["salidas"]]:
+            del self.errores_salida[nombre]
         for nombre in [n for n in self.salidas if n not in conf["salidas"]]:
             self._parar_salida(nombre)
             log.info("salida %s desactivada", nombre)
@@ -250,10 +302,16 @@ class Servicio:
             if actual:
                 self._parar_salida(nombre)
                 log.info("salida %s: opciones cambiadas, se reinicia", nombre)
-            try:
+
+            def crear_y_arrancar(nombre=nombre, opciones=opciones):
                 salida = fabrica(nombre)(opciones, conf["base"])
                 salida.start(self.nucleo)
-            except Exception as e:                   # una salida que no arranca no tumba a las demás
+                return salida
+
+            try:
+                salida = con_limite(crear_y_arrancar, conf["arranque_salida_max_s"], self._parar,
+                                    al_llegar_tarde=lambda s: s.stop())
+            except (Exception, SystemExit) as e:     # una salida que no arranca no tumba a las demás
                 self.errores_salida[nombre] = str(e)
                 log.error("la salida %s no arranca: %s", nombre, e)
                 continue
@@ -264,8 +322,10 @@ class Servicio:
     def _parar_salida(self, nombre: str) -> None:
         salida, _ = self.salidas.pop(nombre)
         try:
-            salida.stop()
-        except Exception:
+            con_limite(salida.stop, 15)
+        except TimeoutError:
+            log.error("la salida %s no termina de parar: se abandona", nombre)
+        except (Exception, SystemExit):
             log.exception("fallo parando la salida %s", nombre)
 
     # --- salud ---
@@ -287,7 +347,7 @@ class Servicio:
         return {
             "activo_desde": int(self.inicio), "recargas_config": self.recargas, "error_config": self.error_config,
             "adquisicion": conector.contadores() if conector else None,
-            "salidas_activas": sorted(self.salidas), "errores_salida": self.errores_salida,
+            "salidas_activas": sorted(self.salidas), "errores_salida": dict(self.errores_salida),
             "contadores_salidas": cont_salidas, **salud,
         }
 
