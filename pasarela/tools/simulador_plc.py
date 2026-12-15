@@ -55,7 +55,7 @@ def leer_variables(ruta: str):
     direcciones = []
     with open(ruta, encoding="utf-8") as f:
         for linea in f:
-            linea = linea.split("#", 1)[0].strip()
+            linea = linea.split("#", 1)[0].split("[", 1)[0].strip()      # sin comentario ni unidad
             if not linea:
                 continue
             partes = [p.strip() for p in linea.split("=")]

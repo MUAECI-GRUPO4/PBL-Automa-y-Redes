@@ -1,4 +1,4 @@
 # PLC simulado de la estación backcover. Las dos primeras son las mismas que en el PLC real (DB8 no optimizado).
 DB8.DBB0=100
 DB8.DBB2=100
-presion = DB8.DBD4:real = 100
+presion = DB8.DBD4:real = 100 [bar]
