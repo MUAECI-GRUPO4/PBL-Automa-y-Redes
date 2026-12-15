@@ -59,6 +59,21 @@ Cambiar el **código** de una salida necesita reconstruir la imagen:
 pasarela), `quality` (`"GOOD"` o `"BAD"`), `unit` y `plc_id`. La calidad tiene que verse en el protocolo: un
 BAD nunca se presenta como un valor bueno (regla 5).
 
+## Si la salida falla
+
+Todas las salidas comparten el proceso de la pasarela. Qué pasa con las demás si una tiene un error:
+
+| Error en la salida | Al activarla en directo | Ya activa al arrancar la pasarela |
+|---|---|---|
+| De sintaxis, o falta una librería | cambio rechazado: sigue la configuración anterior | esa salida fuera, las demás arrancan |
+| Al arrancar, o no termina de arrancar | esa salida fuera, las demás siguen | igual |
+| Al tratar los datos, o se queda colgada | las demás siguen | igual |
+| Bucle sin fin | las demás siguen, más lentas. Para quitarla del todo hay que reiniciar | igual |
+| Termina el proceso (`os._exit`, fallo de una librería en C, memoria agotada) | **caen todas**; Docker reinicia la pasarela | igual, y se repite hasta quitarla de `activas` |
+
+El motivo está en `errores_salida` (o `error_config`) de `/salud` y en el registro. Lo comprueba
+`tools/test_servicio.py`. Una salida que quedó fuera se vuelve a intentar con el siguiente cambio de configuración.
+
 ## Probarla con datos
 
 Con el sistema levantado (`despliegue/README.md`) hay 4 PLC simulados con 20 señales, por ejemplo

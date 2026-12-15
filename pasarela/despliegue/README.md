@@ -23,7 +23,7 @@ de InfluxDB, InfluxDB y Grafana con los paneles.
 ## Requisitos
 
 - Linux con Docker Engine y el plugin Compose (probado con Docker 29 y Compose 2.40 en Ubuntu 26.04).
-- `openssl` (para generar las claves).
+- `bash` y `openssl` (para generar las claves).
 - Libres en el equipo los puertos 502, 1883, 3000, 4840, 8000 y 8086.
 
 En Ubuntu: `sudo apt install docker.io docker-compose-v2 && sudo usermod -aG docker $USER` y volver a iniciar
@@ -31,15 +31,18 @@ sesión.
 
 ## Puesta en marcha
 
-Desde esta carpeta (`pasarela/despliegue`):
+Desde esta carpeta (`pasarela/despliegue`), una sola orden:
 
 ```bash
-bash preparar.sh                 # crea .env con claves aleatorias (no se versiona). Solo la primera vez
-docker compose up -d --build     # construye la imagen y levanta todo
-docker compose ps                # todos "Up"; pasarela, mosquitto, influxdb y grafana "(healthy)"
+bash arrancar.sh
 ```
 
-La primera vez tarda unos minutos (descarga de imágenes). Las claves están en `.env`.
+Comprueba Docker, crea las claves la primera vez (`.env`, que no se versiona), construye la imagen, levanta todos los
+servicios, espera a que estén listos y muestra las direcciones con el usuario y la clave de Grafana. La primera vez
+tarda unos minutos, por la descarga de imágenes. Se puede repetir sin perder datos.
+
+Es lo mismo que hacer a mano `bash preparar.sh` (solo la primera vez) y `docker compose up -d --build`. Para ver el
+estado: `docker compose ps` (todos "Up"; pasarela, mosquitto, influxdb y grafana, además, "(healthy)").
 
 | Qué | Dónde | Usuario |
 |---|---|---|
