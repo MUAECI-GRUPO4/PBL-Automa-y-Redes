@@ -1,3 +1,5 @@
 # Claves: nunca al repositorio
 .env
 .env.tmp
+# Capturas de Grafana (grafana/capturar.py)
+capturas/

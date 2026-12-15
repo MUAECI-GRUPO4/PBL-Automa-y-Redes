@@ -1,8 +1,6 @@
-# PLC que atiende la pasarela (formato de config/plcs.csv). Aquí, los 4 PLC simulados de la red OT de Docker.
-# Para la maqueta real: las IP reales (172.21.x.1) y los ficheros de variables de config/variables/.
-# Se puede editar con el servicio en marcha: el cambio se aplica en unos segundos (A2).
+# PLC reales de la maqueta (172.21.<estacion>.1)
 estacion,plc_id,ip,variables
-camara,1,10.250.0.11,variables/sim_camara.txt
-backcover,2,10.250.0.12,variables/sim_backcover.txt
-prensa,3,10.250.0.13,variables/sim_prensa.txt
-out,4,10.250.0.14,variables/sim_out.txt
+camara,1,172.21.5.1,variables/variables_camara.txt
+backcover,2,172.21.6.1,variables/variables_backcover.txt
+prensa,3,172.21.7.1,variables/variables_prensa.txt
+out,4,172.21.10.1,variables/variables_out.txt

@@ -1,0 +1,1872 @@
+{
+ "uid": "pbl2-seguimiento",
+ "title": "CP Lab · Seguimiento de la pieza",
+ "tags": [
+  "pbl2",
+  "maqueta"
+ ],
+ "timezone": "browser",
+ "editable": true,
+ "graphTooltip": 1,
+ "refresh": "10s",
+ "time": {
+  "from": "now-1h",
+  "to": "now"
+ },
+ "schemaVersion": 39,
+ "version": 1,
+ "description": "Historial de estados de las estaciones y recorrido de cada palet. Generado por despliegue/grafana/generar_seguimiento.py.",
+ "links": [
+  {
+   "title": "Maqueta en vivo",
+   "type": "link",
+   "url": "/d/pbl2-maqueta",
+   "icon": "dashboard",
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "estacion",
+    "label": "Estación",
+    "type": "custom",
+    "multi": false,
+    "includeAll": false,
+    "query": "1 · Cámara : camara, 2 · BackCover : backcover, 3 · Prensa : prensa, 4 · Out : out",
+    "current": {
+     "text": "1 · Cámara",
+     "value": "camara"
+    },
+    "options": [
+     {
+      "text": "1 · Cámara",
+      "value": "camara",
+      "selected": true
+     },
+     {
+      "text": "2 · BackCover",
+      "value": "backcover",
+      "selected": false
+     },
+     {
+      "text": "3 · Prensa",
+      "value": "prensa",
+      "selected": false
+     },
+     {
+      "text": "4 · Out",
+      "value": "out",
+      "selected": false
+     }
+    ]
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "Historial de la línea",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 2,
+   "type": "state-timeline",
+   "title": "Estado de cada estación",
+   "description": "Historial del estado (regla de Estado_general de la HMI) de las 4 estaciones.",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influxdb"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 24,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influxdb"
+     },
+     "query": "import \"date\"\nimport \"dict\"\nultimos = (est) => {\n  b = from(bucket: \"planta\") |> range(start: -30d)\n    |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_b\" and est(r: r) and r.senal =~ /^estado\\//)\n    |> last() |> toInt()\n  i = from(bucket: \"planta\") |> range(start: -30d)\n    |> filter(fn: (r) => r._measurement == \"senal\" and r._field == \"valor_i\" and est(r: r) and r.senal =~ /^estado\\//)\n    |> last() |> toInt()\n  return union(tables: [b, i])\n    |> group(columns: [\"estacion\"]) |> keep(columns: [\"estacion\", \"senal\", \"_value\"])\n    |> pivot(rowKey: [\"estacion\"], columnKey: [\"senal\"], valueColumn: \"_value\")\n}\netapa = (r) => if exists r[\"estado/etapa_gestion\"] then r[\"estado/etapa_gestion\"] else 0\nestado = (r) =>\n  if exists r[\"estado/seta_ok\"] and r[\"estado/seta_ok\"] == 0 then 0\n  else if (exists r[\"estado/emergencia\"] and r[\"estado/emergencia\"] == 1) then 1\n  else if etapa(r: r) == 6 then 2\n  else if (exists r[\"estado/manual_activo\"] and r[\"estado/manual_activo\"] == 1) then 3\n  else if (exists r[\"estado/app_rearme_requerido\"] and r[\"estado/app_rearme_requerido\"] == 1) or (exists r[\"estado/etapa_app\"] and r[\"estado/etapa_app\"] == 900) then 1\n  else if etapa(r: r) >= 4 then 8\n  else if etapa(r: r) >= 1 then 7\n  else if (exists r[\"estado/ciclo_auto_activo\"] and r[\"estado/ciclo_auto_activo\"] == 1) then 6\n  else if (exists r[\"estado/marcha_permitida\"] and r[\"estado/marcha_permitida\"] == 1) then 5\n  else 4\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nsel = (r) => r._measurement == \"senal\" and (true) and (r.senal == \"estado/seta_ok\" or r.senal == \"estado/emergencia\" or r.senal == \"estado/etapa_gestion\" or r.senal == \"estado/manual_activo\" or r.senal == \"estado/app_rearme_requerido\" or r.senal == \"estado/ciclo_auto_activo\" or r.senal == \"estado/marcha_permitida\")\npre = from(bucket: \"planta\") |> range(start: date.sub(d: 30d, from: v.timeRangeStart), stop: v.timeRangeStart)\n  |> filter(fn: sel) |> last() |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ncur = from(bucket: \"planta\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: sel)\nb = union(tables: [pre, cur]) |> filter(fn: (r) => r._field == \"valor_b\") |> toInt()\ni = union(tables: [pre, cur]) |> filter(fn: (r) => r._field == \"valor_i\") |> toInt()\nserie = union(tables: [b, i])\n  |> group(columns: [\"estacion\"]) |> keep(columns: [\"_time\", \"estacion\", \"senal\", \"_value\"])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"senal\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> fill(column: \"estado/seta_ok\", usePrevious: true)\n  |> fill(column: \"estado/emergencia\", usePrevious: true)\n  |> fill(column: \"estado/etapa_gestion\", usePrevious: true)\n  |> fill(column: \"estado/manual_activo\", usePrevious: true)\n  |> fill(column: \"estado/app_rearme_requerido\", usePrevious: true)\n  |> fill(column: \"estado/ciclo_auto_activo\", usePrevious: true)\n  |> fill(column: \"estado/marcha_permitida\", usePrevious: true)\nserie\n  |> map(fn: (r) => ({_time: r._time, _value: estado(r: r), _field: dict.get(dict: nombres, key: r.estacion, default: r.estacion)}))\n  |> group(columns: [\"_field\"])\n"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 85,
+      "lineWidth": 0,
+      "hideFrom": {
+       "legend": false,
+       "tooltip": false,
+       "viz": false
+      }
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#5a5f66"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "Seta pulsada",
+         "color": "#dc3c3d",
+         "index": 0
+        },
+        "1": {
+         "text": "Emergencia / rearme",
+         "color": "#dc3c3d",
+         "index": 1
+        },
+        "2": {
+         "text": "Fallo RFID",
+         "color": "#f18a59",
+         "index": 2
+        },
+        "3": {
+         "text": "Manual",
+         "color": "#fbb315",
+         "index": 3
+        },
+        "4": {
+         "text": "Parada",
+         "color": "#5a5f66",
+         "index": 4
+        },
+        "5": {
+         "text": "Lista",
+         "color": "#338ced",
+         "index": 5
+        },
+        "6": {
+         "text": "Esperando palet",
+         "color": "#338ced",
+         "index": 6
+        },
+        "7": {
+         "text": "Palet en proceso",
+         "color": "#0aac23",
+         "index": 7
+        },
+        "8": {
+         "text": "Evacuando palet",
+         "color": "#0aac23",
+         "index": 8
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "showValue": "auto",
+    "rowHeight": 0.85,
+    "mergeValues": true,
+    "alignValue": "left",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "type": "state-timeline",
+   "title": "Palet dentro de cada estación",
+   "description": "Id del palet (leído del tag RFID) mientras está en la estación. Sigue el color de un palet de izquierda a derecha para ver su recorrido.",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influxdb"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 24,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influxdb"
+     },
+     "query": "import \"date\"\nimport \"dict\"\nimport \"internal/debug\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nsel = (r) => r._measurement == \"senal\" and (true) and (r.senal == \"estado/etapa_gestion\" or r.senal == \"palet/id\")\npre = from(bucket: \"planta\") |> range(start: date.sub(d: 30d, from: v.timeRangeStart), stop: v.timeRangeStart)\n  |> filter(fn: sel) |> last() |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ncur = from(bucket: \"planta\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: sel)\nb = union(tables: [pre, cur]) |> filter(fn: (r) => r._field == \"valor_b\") |> toInt()\ni = union(tables: [pre, cur]) |> filter(fn: (r) => r._field == \"valor_i\") |> toInt()\nserie = union(tables: [b, i])\n  |> group(columns: [\"estacion\"]) |> keep(columns: [\"_time\", \"estacion\", \"senal\", \"_value\"])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"senal\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> fill(column: \"estado/etapa_gestion\", usePrevious: true)\n  |> fill(column: \"palet/id\", usePrevious: true)\ndentro = (r) => exists r[\"estado/etapa_gestion\"] and r[\"estado/etapa_gestion\"] > 0\npid = (r) => if exists r[\"palet/id\"] then r[\"palet/id\"] else 0\nsalidas_cam = serie |> filter(fn: (r) => r.estacion == \"camara\")\n  |> map(fn: (r) => ({r with d: if dentro(r: r) then 1 else 0})) |> difference(columns: [\"d\"])\n  |> filter(fn: (r) => r.d == -1)\n  |> map(fn: (r) => ({_time: r._time, estacion: \"__cam\", et: 0, p: 0, pcam: pid(r: r)}))\ntodo = serie |> map(fn: (r) => ({_time: r._time, estacion: r.estacion, et: if dentro(r: r) then 1 else 0, p: pid(r: r), pcam: debug.null(type: \"int\")}))\nunion(tables: [todo, salidas_cam]) |> group() |> sort(columns: [\"_time\"])\n  |> fill(column: \"pcam\", usePrevious: true)\n  |> filter(fn: (r) => r.estacion != \"__cam\")\n  |> map(fn: (r) => ({_time: r._time,\n                      _value: if r.et == 0 then 0 else if r.p > 0 then r.p else if exists r.pcam then r.pcam else 0,\n                      _field: dict.get(dict: nombres, key: r.estacion, default: r.estacion)}))\n  |> group(columns: [\"_field\"]) |> sort(columns: [\"_time\"])\n"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 85,
+      "lineWidth": 0,
+      "hideFrom": {
+       "legend": false,
+       "tooltip": false,
+       "viz": false
+      }
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#5a5f66"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "Palet 1",
+         "color": "#338ced",
+         "index": 0
+        },
+        "2": {
+         "text": "Palet 2",
+         "color": "#e76624",
+         "index": 1
+        },
+        "3": {
+         "text": "Palet 3",
+         "color": "#00a888",
+         "index": 2
+        },
+        "4": {
+         "text": "Palet 4",
+         "color": "#d28e05",
+         "index": 3
+        },
+        "5": {
+         "text": "Palet 5",
+         "color": "#e24d8b",
+         "index": 4
+        },
+        "6": {
+         "text": "Palet 6",
+         "color": "#0aac23",
+         "index": 5
+        },
+        "7": {
+         "text": "Palet 7",
+         "color": "#9887ef",
+         "index": 6
+        },
+        "8": {
+         "text": "Palet 8",
+         "color": "#eb6263",
+         "index": 7
+        },
+        "9": {
+         "text": "Palet 9",
+         "color": "#338ced",
+         "index": 8
+        },
+        "10": {
+         "text": "Palet 10",
+         "color": "#e76624",
+         "index": 9
+        },
+        "11": {
+         "text": "Palet 11",
+         "color": "#00a888",
+         "index": 10
+        },
+        "12": {
+         "text": "Palet 12",
+         "color": "#d28e05",
+         "index": 11
+        },
+        "13": {
+         "text": "Palet 13",
+         "color": "#e24d8b",
+         "index": 12
+        },
+        "14": {
+         "text": "Palet 14",
+         "color": "#0aac23",
+         "index": 13
+        },
+        "15": {
+         "text": "Palet 15",
+         "color": "#9887ef",
+         "index": 14
+        },
+        "16": {
+         "text": "Palet 16",
+         "color": "#eb6263",
+         "index": 15
+        },
+        "17": {
+         "text": "Palet 17",
+         "color": "#338ced",
+         "index": 16
+        },
+        "18": {
+         "text": "Palet 18",
+         "color": "#e76624",
+         "index": 17
+        },
+        "19": {
+         "text": "Palet 19",
+         "color": "#00a888",
+         "index": 18
+        },
+        "20": {
+         "text": "Palet 20",
+         "color": "#d28e05",
+         "index": 19
+        },
+        "21": {
+         "text": "Palet 21",
+         "color": "#e24d8b",
+         "index": 20
+        },
+        "22": {
+         "text": "Palet 22",
+         "color": "#0aac23",
+         "index": 21
+        },
+        "23": {
+         "text": "Palet 23",
+         "color": "#9887ef",
+         "index": 22
+        },
+        "24": {
+         "text": "Palet 24",
+         "color": "#eb6263",
+         "index": 23
+        },
+        "25": {
+         "text": "Palet 25",
+         "color": "#338ced",
+         "index": 24
+        },
+        "26": {
+         "text": "Palet 26",
+         "color": "#e76624",
+         "index": 25
+        },
+        "27": {
+         "text": "Palet 27",
+         "color": "#00a888",
+         "index": 26
+        },
+        "28": {
+         "text": "Palet 28",
+         "color": "#d28e05",
+         "index": 27
+        },
+        "29": {
+         "text": "Palet 29",
+         "color": "#e24d8b",
+         "index": 28
+        },
+        "30": {
+         "text": "Palet 30",
+         "color": "#0aac23",
+         "index": 29
+        },
+        "31": {
+         "text": "Palet 31",
+         "color": "#9887ef",
+         "index": 30
+        },
+        "32": {
+         "text": "Palet 32",
+         "color": "#eb6263",
+         "index": 31
+        },
+        "33": {
+         "text": "Palet 33",
+         "color": "#338ced",
+         "index": 32
+        },
+        "34": {
+         "text": "Palet 34",
+         "color": "#e76624",
+         "index": 33
+        },
+        "35": {
+         "text": "Palet 35",
+         "color": "#00a888",
+         "index": 34
+        },
+        "36": {
+         "text": "Palet 36",
+         "color": "#d28e05",
+         "index": 35
+        },
+        "37": {
+         "text": "Palet 37",
+         "color": "#e24d8b",
+         "index": 36
+        },
+        "38": {
+         "text": "Palet 38",
+         "color": "#0aac23",
+         "index": 37
+        },
+        "39": {
+         "text": "Palet 39",
+         "color": "#9887ef",
+         "index": 38
+        },
+        "40": {
+         "text": "Palet 40",
+         "color": "#eb6263",
+         "index": 39
+        },
+        "41": {
+         "text": "Palet 41",
+         "color": "#338ced",
+         "index": 40
+        },
+        "42": {
+         "text": "Palet 42",
+         "color": "#e76624",
+         "index": 41
+        },
+        "43": {
+         "text": "Palet 43",
+         "color": "#00a888",
+         "index": 42
+        },
+        "44": {
+         "text": "Palet 44",
+         "color": "#d28e05",
+         "index": 43
+        },
+        "45": {
+         "text": "Palet 45",
+         "color": "#e24d8b",
+         "index": 44
+        },
+        "46": {
+         "text": "Palet 46",
+         "color": "#0aac23",
+         "index": 45
+        },
+        "47": {
+         "text": "Palet 47",
+         "color": "#9887ef",
+         "index": 46
+        },
+        "48": {
+         "text": "Palet 48",
+         "color": "#eb6263",
+         "index": 47
+        },
+        "49": {
+         "text": "Palet 49",
+         "color": "#338ced",
+         "index": 48
+        },
+        "50": {
+         "text": "Palet 50",
+         "color": "#e76624",
+         "index": 49
+        },
+        "51": {
+         "text": "Palet 51",
+         "color": "#00a888",
+         "index": 50
+        },
+        "52": {
+         "text": "Palet 52",
+         "color": "#d28e05",
+         "index": 51
+        },
+        "53": {
+         "text": "Palet 53",
+         "color": "#e24d8b",
+         "index": 52
+        },
+        "54": {
+         "text": "Palet 54",
+         "color": "#0aac23",
+         "index": 53
+        },
+        "55": {
+         "text": "Palet 55",
+         "color": "#9887ef",
+         "index": 54
+        },
+        "56": {
+         "text": "Palet 56",
+         "color": "#eb6263",
+         "index": 55
+        },
+        "57": {
+         "text": "Palet 57",
+         "color": "#338ced",
+         "index": 56
+        },
+        "58": {
+         "text": "Palet 58",
+         "color": "#e76624",
+         "index": 57
+        },
+        "59": {
+         "text": "Palet 59",
+         "color": "#00a888",
+         "index": 58
+        },
+        "60": {
+         "text": "Palet 60",
+         "color": "#d28e05",
+         "index": 59
+        },
+        "61": {
+         "text": "Palet 61",
+         "color": "#e24d8b",
+         "index": 60
+        },
+        "62": {
+         "text": "Palet 62",
+         "color": "#0aac23",
+         "index": 61
+        },
+        "63": {
+         "text": "Palet 63",
+         "color": "#9887ef",
+         "index": 62
+        },
+        "64": {
+         "text": "Palet 64",
+         "color": "#eb6263",
+         "index": 63
+        },
+        "0": {
+         "text": " ",
+         "color": "transparent",
+         "index": 99
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "showValue": "always",
+    "rowHeight": 0.85,
+    "mergeValues": true,
+    "alignValue": "left",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "type": "state-timeline",
+   "title": "Etapa de gestión de cada estación",
+   "description": "",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influxdb"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 24,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influxdb"
+     },
+     "query": "import \"date\"\nimport \"dict\"\nf = (r) => r._measurement == \"senal\" and r.senal == \"estado/etapa_gestion\"\nantes = from(bucket: \"planta\") |> range(start: date.sub(d: 30d, from: v.timeRangeStart), stop: v.timeRangeStart)\n  |> filter(fn: f) |> last() |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ndentro = from(bucket: \"planta\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: f)\ndatos = union(tables: [antes, dentro]) |> filter(fn: (r) => r._field == \"valor_i\")\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\ndatos\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: dict.get(dict: nombres, key: r.estacion, default: r.estacion)}))\n  |> group(columns: [\"_field\"]) |> sort(columns: [\"_time\"])\n"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 85,
+      "lineWidth": 0,
+      "hideFrom": {
+       "legend": false,
+       "tooltip": false,
+       "viz": false
+      }
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#5a5f66"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "Espera palet",
+         "color": "#5a5f66",
+         "index": 0
+        },
+        "1": {
+         "text": "Leer RFID",
+         "color": "#338ced",
+         "index": 1
+        },
+        "2": {
+         "text": "Aplicación",
+         "color": "#0aac23",
+         "index": 2
+        },
+        "3": {
+         "text": "Escribir RFID",
+         "color": "#338ced",
+         "index": 3
+        },
+        "4": {
+         "text": "Evacuar",
+         "color": "#00a888",
+         "index": 4
+        },
+        "5": {
+         "text": "Fin palet",
+         "color": "#00a888",
+         "index": 5
+        },
+        "6": {
+         "text": "Fallo RFID",
+         "color": "#dc3c3d",
+         "index": 6
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "showValue": "auto",
+    "rowHeight": 0.8,
+    "mergeValues": true,
+    "alignValue": "left",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "type": "row",
+   "title": "Paso de cada palet por las estaciones (trazabilidad)",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 22,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 6,
+   "type": "table",
+   "title": "Historial de paso de palets",
+   "description": "Una fila por cada vez que un palet entra y sale de una estación (etapa de gestión > 0), con los datos del tag RFID. BackCover y Prensa no leen el byte del id en su máscara RFID: su palet se deduce (columna Id) como el último que salió de Cámara antes de entrar. Receta, calidad y completadas solo valen en las estaciones que leen esos bytes del tag.",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influxdb"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influxdb"
+     },
+     "query": "import \"date\"\nimport \"dict\"\nimport \"experimental/bitwise\"\nimport \"internal/debug\"\nnombres = [\"camara\": \"1 · Cámara\", \"backcover\": \"2 · BackCover\", \"prensa\": \"3 · Prensa\", \"out\": \"4 · Out\"]\nsel = (r) => r._measurement == \"senal\" and (true) and (r.senal == \"estado/etapa_gestion\" or r.senal == \"palet/id\" or r.senal == \"palet/receta\" or r.senal == \"palet/calidad\" or r.senal == \"palet/estaciones_completadas\" or r.senal == \"palet/codigo_rechazo\" or r.senal == \"palet/golpes_hechos\" or r.senal == \"palet/almacen_depositado\")\npre = from(bucket: \"planta\") |> range(start: date.sub(d: 30d, from: v.timeRangeStart), stop: v.timeRangeStart)\n  |> filter(fn: sel) |> last() |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ncur = from(bucket: \"planta\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: sel)\nb = union(tables: [pre, cur]) |> filter(fn: (r) => r._field == \"valor_b\") |> toInt()\ni = union(tables: [pre, cur]) |> filter(fn: (r) => r._field == \"valor_i\") |> toInt()\nserie = union(tables: [b, i])\n  |> group(columns: [\"estacion\"]) |> keep(columns: [\"_time\", \"estacion\", \"senal\", \"_value\"])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"senal\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> fill(column: \"estado/etapa_gestion\", usePrevious: true)\n  |> fill(column: \"palet/id\", usePrevious: true)\n  |> fill(column: \"palet/receta\", usePrevious: true)\n  |> fill(column: \"palet/calidad\", usePrevious: true)\n  |> fill(column: \"palet/estaciones_completadas\", usePrevious: true)\n  |> fill(column: \"palet/codigo_rechazo\", usePrevious: true)\n  |> fill(column: \"palet/golpes_hechos\", usePrevious: true)\n  |> fill(column: \"palet/almacen_depositado\", usePrevious: true)\nhecho = (c, b, n) => if bitwise.sand(a: int(v: c), b: b) != 0 then n + \" ✓\" else n + \" ·\"\nserie\n  |> map(fn: (r) => ({r with d: if exists r[\"estado/etapa_gestion\"] and r[\"estado/etapa_gestion\"] > 0 then 1 else 0}))\n  |> difference(columns: [\"d\"])\n  |> filter(fn: (r) => r.d != 0)\n  |> elapsed(unit: 1ms)\n  |> filter(fn: (r) => r.d == -1)\n  |> map(fn: (r) => {\n      c = if exists r[\"palet/estaciones_completadas\"] then r[\"palet/estaciones_completadas\"] else 0\n      q = if exists r[\"palet/calidad\"] then r[\"palet/calidad\"] else 0\n      rz = if exists r[\"palet/codigo_rechazo\"] then r[\"palet/codigo_rechazo\"] else 0\n      return {\n        \"Salida\": r._time,\n        \"Entrada\": time(v: int(v: r._time) - r.elapsed * 1000000),\n        \"Palet\": if exists r[\"palet/id\"] then r[\"palet/id\"] else 0,\n        \"Estación\": dict.get(dict: nombres, key: r.estacion, default: r.estacion),\n        \"Estancia\": float(v: r.elapsed) / 1000.0,\n        \"Receta\": if exists r[\"palet/receta\"] then r[\"palet/receta\"] else 0,\n        \"Calidad\": q,\n        \"Completadas\": hecho(c: c, b: 1, n: \"Cám\") + \"  \" + hecho(c: c, b: 2, n: \"Back\") + \"  \" + hecho(c: c, b: 4, n: \"Prensa\") + \"  \" + hecho(c: c, b: 8, n: \"Out\"),\n        \"Rechazo\": if rz == 0 then \"—\" else \"estación \" + string(v: rz / 16) + \" · motivo \" + string(v: rz % 16),\n        \"Golpes\": if exists r[\"palet/golpes_hechos\"] then r[\"palet/golpes_hechos\"] else 0}})\n  |> group()\n  |> map(fn: (r) => ({r with t: if r[\"Estación\"] == \"1 · Cámara\" then r[\"Salida\"] else r[\"Entrada\"],\n                             pc: if r[\"Estación\"] == \"1 · Cámara\" and r[\"Palet\"] > 0 then r[\"Palet\"] else debug.null(type: \"int\")}))\n  |> sort(columns: [\"t\"])\n  |> fill(column: \"pc\", usePrevious: true)\n  |> map(fn: (r) => ({r with \"Id\": if r[\"Palet\"] > 0 then \"tag\" else if exists r.pc then \"deducido\" else \"—\",\n                             \"Palet\": if r[\"Palet\"] > 0 then r[\"Palet\"] else if exists r.pc then r.pc else 0}))\n  |> drop(columns: [\"t\", \"pc\"])\n  |> sort(columns: [\"Salida\"], desc: true)\n"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "center",
+      "filterable": true,
+      "cellOptions": {
+       "type": "auto"
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Palet"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "1": {
+            "text": "Palet 1",
+            "color": "#338ced",
+            "index": 0
+           },
+           "2": {
+            "text": "Palet 2",
+            "color": "#e76624",
+            "index": 1
+           },
+           "3": {
+            "text": "Palet 3",
+            "color": "#00a888",
+            "index": 2
+           },
+           "4": {
+            "text": "Palet 4",
+            "color": "#d28e05",
+            "index": 3
+           },
+           "5": {
+            "text": "Palet 5",
+            "color": "#e24d8b",
+            "index": 4
+           },
+           "6": {
+            "text": "Palet 6",
+            "color": "#0aac23",
+            "index": 5
+           },
+           "7": {
+            "text": "Palet 7",
+            "color": "#9887ef",
+            "index": 6
+           },
+           "8": {
+            "text": "Palet 8",
+            "color": "#eb6263",
+            "index": 7
+           },
+           "9": {
+            "text": "Palet 9",
+            "color": "#338ced",
+            "index": 8
+           },
+           "10": {
+            "text": "Palet 10",
+            "color": "#e76624",
+            "index": 9
+           },
+           "11": {
+            "text": "Palet 11",
+            "color": "#00a888",
+            "index": 10
+           },
+           "12": {
+            "text": "Palet 12",
+            "color": "#d28e05",
+            "index": 11
+           },
+           "13": {
+            "text": "Palet 13",
+            "color": "#e24d8b",
+            "index": 12
+           },
+           "14": {
+            "text": "Palet 14",
+            "color": "#0aac23",
+            "index": 13
+           },
+           "15": {
+            "text": "Palet 15",
+            "color": "#9887ef",
+            "index": 14
+           },
+           "16": {
+            "text": "Palet 16",
+            "color": "#eb6263",
+            "index": 15
+           },
+           "17": {
+            "text": "Palet 17",
+            "color": "#338ced",
+            "index": 16
+           },
+           "18": {
+            "text": "Palet 18",
+            "color": "#e76624",
+            "index": 17
+           },
+           "19": {
+            "text": "Palet 19",
+            "color": "#00a888",
+            "index": 18
+           },
+           "20": {
+            "text": "Palet 20",
+            "color": "#d28e05",
+            "index": 19
+           },
+           "21": {
+            "text": "Palet 21",
+            "color": "#e24d8b",
+            "index": 20
+           },
+           "22": {
+            "text": "Palet 22",
+            "color": "#0aac23",
+            "index": 21
+           },
+           "23": {
+            "text": "Palet 23",
+            "color": "#9887ef",
+            "index": 22
+           },
+           "24": {
+            "text": "Palet 24",
+            "color": "#eb6263",
+            "index": 23
+           },
+           "25": {
+            "text": "Palet 25",
+            "color": "#338ced",
+            "index": 24
+           },
+           "26": {
+            "text": "Palet 26",
+            "color": "#e76624",
+            "index": 25
+           },
+           "27": {
+            "text": "Palet 27",
+            "color": "#00a888",
+            "index": 26
+           },
+           "28": {
+            "text": "Palet 28",
+            "color": "#d28e05",
+            "index": 27
+           },
+           "29": {
+            "text": "Palet 29",
+            "color": "#e24d8b",
+            "index": 28
+           },
+           "30": {
+            "text": "Palet 30",
+            "color": "#0aac23",
+            "index": 29
+           },
+           "31": {
+            "text": "Palet 31",
+            "color": "#9887ef",
+            "index": 30
+           },
+           "32": {
+            "text": "Palet 32",
+            "color": "#eb6263",
+            "index": 31
+           },
+           "33": {
+            "text": "Palet 33",
+            "color": "#338ced",
+            "index": 32
+           },
+           "34": {
+            "text": "Palet 34",
+            "color": "#e76624",
+            "index": 33
+           },
+           "35": {
+            "text": "Palet 35",
+            "color": "#00a888",
+            "index": 34
+           },
+           "36": {
+            "text": "Palet 36",
+            "color": "#d28e05",
+            "index": 35
+           },
+           "37": {
+            "text": "Palet 37",
+            "color": "#e24d8b",
+            "index": 36
+           },
+           "38": {
+            "text": "Palet 38",
+            "color": "#0aac23",
+            "index": 37
+           },
+           "39": {
+            "text": "Palet 39",
+            "color": "#9887ef",
+            "index": 38
+           },
+           "40": {
+            "text": "Palet 40",
+            "color": "#eb6263",
+            "index": 39
+           },
+           "41": {
+            "text": "Palet 41",
+            "color": "#338ced",
+            "index": 40
+           },
+           "42": {
+            "text": "Palet 42",
+            "color": "#e76624",
+            "index": 41
+           },
+           "43": {
+            "text": "Palet 43",
+            "color": "#00a888",
+            "index": 42
+           },
+           "44": {
+            "text": "Palet 44",
+            "color": "#d28e05",
+            "index": 43
+           },
+           "45": {
+            "text": "Palet 45",
+            "color": "#e24d8b",
+            "index": 44
+           },
+           "46": {
+            "text": "Palet 46",
+            "color": "#0aac23",
+            "index": 45
+           },
+           "47": {
+            "text": "Palet 47",
+            "color": "#9887ef",
+            "index": 46
+           },
+           "48": {
+            "text": "Palet 48",
+            "color": "#eb6263",
+            "index": 47
+           },
+           "49": {
+            "text": "Palet 49",
+            "color": "#338ced",
+            "index": 48
+           },
+           "50": {
+            "text": "Palet 50",
+            "color": "#e76624",
+            "index": 49
+           },
+           "51": {
+            "text": "Palet 51",
+            "color": "#00a888",
+            "index": 50
+           },
+           "52": {
+            "text": "Palet 52",
+            "color": "#d28e05",
+            "index": 51
+           },
+           "53": {
+            "text": "Palet 53",
+            "color": "#e24d8b",
+            "index": 52
+           },
+           "54": {
+            "text": "Palet 54",
+            "color": "#0aac23",
+            "index": 53
+           },
+           "55": {
+            "text": "Palet 55",
+            "color": "#9887ef",
+            "index": 54
+           },
+           "56": {
+            "text": "Palet 56",
+            "color": "#eb6263",
+            "index": 55
+           },
+           "57": {
+            "text": "Palet 57",
+            "color": "#338ced",
+            "index": 56
+           },
+           "58": {
+            "text": "Palet 58",
+            "color": "#e76624",
+            "index": 57
+           },
+           "59": {
+            "text": "Palet 59",
+            "color": "#00a888",
+            "index": 58
+           },
+           "60": {
+            "text": "Palet 60",
+            "color": "#d28e05",
+            "index": 59
+           },
+           "61": {
+            "text": "Palet 61",
+            "color": "#e24d8b",
+            "index": 60
+           },
+           "62": {
+            "text": "Palet 62",
+            "color": "#0aac23",
+            "index": 61
+           },
+           "63": {
+            "text": "Palet 63",
+            "color": "#9887ef",
+            "index": 62
+           },
+           "64": {
+            "text": "Palet 64",
+            "color": "#eb6263",
+            "index": 63
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Calidad"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "text": "Sin evaluar",
+            "color": "#5a5f66",
+            "index": 0
+           },
+           "1": {
+            "text": "OK",
+            "color": "#0aac23",
+            "index": 1
+           },
+           "2": {
+            "text": "NOK",
+            "color": "#dc3c3d",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Estancia"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "gauge",
+         "mode": "basic",
+         "valueDisplayMode": "text"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338ced"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Estación"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "1 · Cámara": {
+            "color": "#338ced",
+            "index": 0
+           },
+           "2 · BackCover": {
+            "color": "#e76624",
+            "index": 1
+           },
+           "3 · Prensa": {
+            "color": "#00a888",
+            "index": 2
+           },
+           "4 · Out": {
+            "color": "#d28e05",
+            "index": 3
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Completadas"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 260
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Entrada"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "time:HH:mm:ss"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Salida"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "time:HH:mm:ss"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": true,
+     "reducer": [
+      "count"
+     ],
+     "fields": [
+      "Palet"
+     ],
+     "countRows": true
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "indexByName": {
+       "Salida": 0,
+       "Entrada": 1,
+       "Palet": 2,
+       "Estación": 3,
+       "Estancia": 4,
+       "Receta": 5,
+       "Calidad": 6,
+       "Completadas": 7,
+       "Golpes": 8,
+       "Rechazo": 9,
+       "Id": 10
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "row",
+   "title": "Palet en ${estacion:text}: datos del tag RFID en el tiempo",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 33,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 8,
+   "type": "state-timeline",
+   "title": "Etapa y datos del palet",
+   "description": "",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influxdb"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 34,
+    "w": 16,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influxdb"
+     },
+     "query": "import \"date\"\nimport \"dict\"\nf = (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and (r.senal == \"palet/id\" or r.senal == \"palet/receta\" or r.senal == \"palet/calidad\" or r.senal == \"palet/estaciones_completadas\" or r.senal == \"estado/etapa_gestion\")\nantes = from(bucket: \"planta\") |> range(start: date.sub(d: 30d, from: v.timeRangeStart), stop: v.timeRangeStart)\n  |> filter(fn: f) |> last() |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ndentro = from(bucket: \"planta\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: f)\ndatos = union(tables: [antes, dentro]) |> filter(fn: (r) => r._field == \"valor_i\")\n\nnb = [\"estado/etapa_gestion\": \"Etapa de gestión\", \"palet/id\": \"Palet\", \"palet/receta\": \"Receta\", \"palet/calidad\": \"Calidad\", \"palet/estaciones_completadas\": \"Completadas (máscara)\"]\ndatos\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: dict.get(dict: nb, key: r.senal, default: r.senal)}))\n  |> group(columns: [\"_field\"]) |> sort(columns: [\"_time\"])\n"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 85,
+      "lineWidth": 0,
+      "hideFrom": {
+       "legend": false,
+       "tooltip": false,
+       "viz": false
+      }
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#5a5f66"
+     },
+     "mappings": []
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Etapa de gestión"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "text": "Espera palet",
+            "color": "#5a5f66",
+            "index": 0
+           },
+           "1": {
+            "text": "Leer RFID",
+            "color": "#338ced",
+            "index": 1
+           },
+           "2": {
+            "text": "Aplicación",
+            "color": "#0aac23",
+            "index": 2
+           },
+           "3": {
+            "text": "Escribir RFID",
+            "color": "#338ced",
+            "index": 3
+           },
+           "4": {
+            "text": "Evacuar",
+            "color": "#00a888",
+            "index": 4
+           },
+           "5": {
+            "text": "Fin palet",
+            "color": "#00a888",
+            "index": 5
+           },
+           "6": {
+            "text": "Fallo RFID",
+            "color": "#dc3c3d",
+            "index": 6
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Palet"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "1": {
+            "text": "Palet 1",
+            "color": "#338ced",
+            "index": 0
+           },
+           "2": {
+            "text": "Palet 2",
+            "color": "#e76624",
+            "index": 1
+           },
+           "3": {
+            "text": "Palet 3",
+            "color": "#00a888",
+            "index": 2
+           },
+           "4": {
+            "text": "Palet 4",
+            "color": "#d28e05",
+            "index": 3
+           },
+           "5": {
+            "text": "Palet 5",
+            "color": "#e24d8b",
+            "index": 4
+           },
+           "6": {
+            "text": "Palet 6",
+            "color": "#0aac23",
+            "index": 5
+           },
+           "7": {
+            "text": "Palet 7",
+            "color": "#9887ef",
+            "index": 6
+           },
+           "8": {
+            "text": "Palet 8",
+            "color": "#eb6263",
+            "index": 7
+           },
+           "9": {
+            "text": "Palet 9",
+            "color": "#338ced",
+            "index": 8
+           },
+           "10": {
+            "text": "Palet 10",
+            "color": "#e76624",
+            "index": 9
+           },
+           "11": {
+            "text": "Palet 11",
+            "color": "#00a888",
+            "index": 10
+           },
+           "12": {
+            "text": "Palet 12",
+            "color": "#d28e05",
+            "index": 11
+           },
+           "13": {
+            "text": "Palet 13",
+            "color": "#e24d8b",
+            "index": 12
+           },
+           "14": {
+            "text": "Palet 14",
+            "color": "#0aac23",
+            "index": 13
+           },
+           "15": {
+            "text": "Palet 15",
+            "color": "#9887ef",
+            "index": 14
+           },
+           "16": {
+            "text": "Palet 16",
+            "color": "#eb6263",
+            "index": 15
+           },
+           "17": {
+            "text": "Palet 17",
+            "color": "#338ced",
+            "index": 16
+           },
+           "18": {
+            "text": "Palet 18",
+            "color": "#e76624",
+            "index": 17
+           },
+           "19": {
+            "text": "Palet 19",
+            "color": "#00a888",
+            "index": 18
+           },
+           "20": {
+            "text": "Palet 20",
+            "color": "#d28e05",
+            "index": 19
+           },
+           "21": {
+            "text": "Palet 21",
+            "color": "#e24d8b",
+            "index": 20
+           },
+           "22": {
+            "text": "Palet 22",
+            "color": "#0aac23",
+            "index": 21
+           },
+           "23": {
+            "text": "Palet 23",
+            "color": "#9887ef",
+            "index": 22
+           },
+           "24": {
+            "text": "Palet 24",
+            "color": "#eb6263",
+            "index": 23
+           },
+           "25": {
+            "text": "Palet 25",
+            "color": "#338ced",
+            "index": 24
+           },
+           "26": {
+            "text": "Palet 26",
+            "color": "#e76624",
+            "index": 25
+           },
+           "27": {
+            "text": "Palet 27",
+            "color": "#00a888",
+            "index": 26
+           },
+           "28": {
+            "text": "Palet 28",
+            "color": "#d28e05",
+            "index": 27
+           },
+           "29": {
+            "text": "Palet 29",
+            "color": "#e24d8b",
+            "index": 28
+           },
+           "30": {
+            "text": "Palet 30",
+            "color": "#0aac23",
+            "index": 29
+           },
+           "31": {
+            "text": "Palet 31",
+            "color": "#9887ef",
+            "index": 30
+           },
+           "32": {
+            "text": "Palet 32",
+            "color": "#eb6263",
+            "index": 31
+           },
+           "33": {
+            "text": "Palet 33",
+            "color": "#338ced",
+            "index": 32
+           },
+           "34": {
+            "text": "Palet 34",
+            "color": "#e76624",
+            "index": 33
+           },
+           "35": {
+            "text": "Palet 35",
+            "color": "#00a888",
+            "index": 34
+           },
+           "36": {
+            "text": "Palet 36",
+            "color": "#d28e05",
+            "index": 35
+           },
+           "37": {
+            "text": "Palet 37",
+            "color": "#e24d8b",
+            "index": 36
+           },
+           "38": {
+            "text": "Palet 38",
+            "color": "#0aac23",
+            "index": 37
+           },
+           "39": {
+            "text": "Palet 39",
+            "color": "#9887ef",
+            "index": 38
+           },
+           "40": {
+            "text": "Palet 40",
+            "color": "#eb6263",
+            "index": 39
+           },
+           "41": {
+            "text": "Palet 41",
+            "color": "#338ced",
+            "index": 40
+           },
+           "42": {
+            "text": "Palet 42",
+            "color": "#e76624",
+            "index": 41
+           },
+           "43": {
+            "text": "Palet 43",
+            "color": "#00a888",
+            "index": 42
+           },
+           "44": {
+            "text": "Palet 44",
+            "color": "#d28e05",
+            "index": 43
+           },
+           "45": {
+            "text": "Palet 45",
+            "color": "#e24d8b",
+            "index": 44
+           },
+           "46": {
+            "text": "Palet 46",
+            "color": "#0aac23",
+            "index": 45
+           },
+           "47": {
+            "text": "Palet 47",
+            "color": "#9887ef",
+            "index": 46
+           },
+           "48": {
+            "text": "Palet 48",
+            "color": "#eb6263",
+            "index": 47
+           },
+           "49": {
+            "text": "Palet 49",
+            "color": "#338ced",
+            "index": 48
+           },
+           "50": {
+            "text": "Palet 50",
+            "color": "#e76624",
+            "index": 49
+           },
+           "51": {
+            "text": "Palet 51",
+            "color": "#00a888",
+            "index": 50
+           },
+           "52": {
+            "text": "Palet 52",
+            "color": "#d28e05",
+            "index": 51
+           },
+           "53": {
+            "text": "Palet 53",
+            "color": "#e24d8b",
+            "index": 52
+           },
+           "54": {
+            "text": "Palet 54",
+            "color": "#0aac23",
+            "index": 53
+           },
+           "55": {
+            "text": "Palet 55",
+            "color": "#9887ef",
+            "index": 54
+           },
+           "56": {
+            "text": "Palet 56",
+            "color": "#eb6263",
+            "index": 55
+           },
+           "57": {
+            "text": "Palet 57",
+            "color": "#338ced",
+            "index": 56
+           },
+           "58": {
+            "text": "Palet 58",
+            "color": "#e76624",
+            "index": 57
+           },
+           "59": {
+            "text": "Palet 59",
+            "color": "#00a888",
+            "index": 58
+           },
+           "60": {
+            "text": "Palet 60",
+            "color": "#d28e05",
+            "index": 59
+           },
+           "61": {
+            "text": "Palet 61",
+            "color": "#e24d8b",
+            "index": 60
+           },
+           "62": {
+            "text": "Palet 62",
+            "color": "#0aac23",
+            "index": 61
+           },
+           "63": {
+            "text": "Palet 63",
+            "color": "#9887ef",
+            "index": 62
+           },
+           "64": {
+            "text": "Palet 64",
+            "color": "#eb6263",
+            "index": 63
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Calidad"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "text": "Sin evaluar",
+            "color": "#5a5f66",
+            "index": 0
+           },
+           "1": {
+            "text": "OK",
+            "color": "#0aac23",
+            "index": 1
+           },
+           "2": {
+            "text": "NOK",
+            "color": "#dc3c3d",
+            "index": 2
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showValue": "always",
+    "rowHeight": 0.8,
+    "mergeValues": true,
+    "alignValue": "left",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 9,
+   "type": "state-timeline",
+   "title": "Señales clave",
+   "description": "",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influxdb"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 34,
+    "w": 8,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influxdb"
+     },
+     "query": "import \"date\"\nimport \"dict\"\nf = (r) => r._measurement == \"senal\" and r.estacion == \"${estacion}\" and (r.senal == \"estado/palet_en_estacion\" or r.senal == \"palet/valido\" or r.senal == \"estado/emergencia\" or r.senal == \"estado/app_alarma\" or r.senal == \"estado/manual_activo\")\nantes = from(bucket: \"planta\") |> range(start: date.sub(d: 30d, from: v.timeRangeStart), stop: v.timeRangeStart)\n  |> filter(fn: f) |> last() |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\ndentro = from(bucket: \"planta\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: f)\ndatos = union(tables: [antes, dentro]) |> filter(fn: (r) => r._field == \"valor_b\")\n\nnb = [\"estado/palet_en_estacion\": \"Palet en estación\", \"palet/valido\": \"Tag válido\", \"estado/emergencia\": \"Emergencia\", \"estado/app_alarma\": \"Alarma de aplicación\", \"estado/manual_activo\": \"Manual\"]\ndatos\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: dict.get(dict: nb, key: r.senal, default: r.senal)}))\n  |> group(columns: [\"_field\"]) |> sort(columns: [\"_time\"])\n"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 85,
+      "lineWidth": 0,
+      "hideFrom": {
+       "legend": false,
+       "tooltip": false,
+       "viz": false
+      }
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#5a5f66"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "true": {
+         "text": "Sí",
+         "color": "#0aac23",
+         "index": 0
+        },
+        "false": {
+         "text": " ",
+         "color": "#2c3036",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "Emergencia|Alarma.*"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "true": {
+            "text": "Sí",
+            "color": "#dc3c3d",
+            "index": 0
+           },
+           "false": {
+            "text": " ",
+            "color": "#2c3036",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showValue": "never",
+    "rowHeight": 0.8,
+    "mergeValues": true,
+    "alignValue": "left",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   }
+  }
+ ]
+}
