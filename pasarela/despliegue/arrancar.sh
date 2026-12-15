@@ -24,6 +24,15 @@ Recupera ese .env o, para empezar de cero BORRANDO los datos:
   bash preparar.sh
 fi
 
+# Instalaciones anteriores: si la red "it" existe con otro rango, Compose la cambia, pero deja los contenedores sin su
+# nombre en ella y no se encuentran entre sí. Se paran antes (los datos no se pierden) y se crean de nuevo.
+red="$(docker compose config --format json | sed -n 's/^ *"name": "\(.*_it\)",*$/\1/p' | head -1)"
+if [ -n "$red" ] && rango=$(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "$red" 2>/dev/null) \
+   && [ "$rango" != "10.250.1.0/24" ]; then
+  echo "La red $red es de una versión anterior: se vuelve a crear."
+  docker compose --profile simulacion down
+fi
+
 echo "Levantando los servicios (la primera vez tarda unos minutos: descarga las imágenes)..."
 if ! docker compose up -d --build --wait --wait-timeout 300; then
   docker compose ps -a
