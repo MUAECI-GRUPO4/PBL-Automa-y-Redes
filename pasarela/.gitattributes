@@ -1,0 +1,5 @@
+# En Windows, git puede cambiar los finales de línea. Estos ficheros se ejecutan o se montan en contenedores Linux.
+*.sh text eol=lf
+Dockerfile text eol=lf
+despliegue/** text eol=lf
+deploy/mqtt/** text eol=lf
