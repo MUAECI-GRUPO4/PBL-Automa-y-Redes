@@ -1,0 +1,5 @@
+# PLC simulado de la estación prensa: una señal rápida (fuerza) y una lenta (temperatura) para comparar periodos.
+fuerza = DB40.DBD0:real = 50
+temperatura = DB40.DBD4:real = 500
+ciclos = DB40.DBD8:dint = 500
+en_marcha = DB40.DBX12.0 = 200

@@ -1,0 +1,10 @@
+# Solo entra en la imagen lo que copia el Dockerfile; esto evita mandar al constructor lo que sobra
+.venv/
+**/__pycache__/
+**/.env
+**/.env.*
+despliegue/
+deploy/
+docs/
+plc/
+config/

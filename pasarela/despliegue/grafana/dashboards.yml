@@ -1,0 +1,10 @@
+# Paneles como código: Grafana carga al arrancar los JSON de deploy/grafana/dashboards (montados aquí).
+apiVersion: 1
+
+providers:
+  - name: pbl2
+    folder: PBL 2
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards/pbl2
