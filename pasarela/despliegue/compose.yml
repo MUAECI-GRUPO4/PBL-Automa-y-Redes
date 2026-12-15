@@ -72,6 +72,8 @@ services:
     volumes:
       # La carpeta entera (no ficheros sueltos): así los cambios hechos en el equipo se ven en directo
       - "./config:/config:ro"
+      # Clave privada y certificado del servidor OPC UA: los crea la pasarela la primera vez
+      - "opcua-pki:/pki"
     networks:
       ot: {ipv4_address: 10.250.0.200}
       it: {}
@@ -208,6 +210,7 @@ networks:
   it: {}
 
 volumes:
+  opcua-pki:
   mosquitto-datos:
   influxdb-datos:
   influxdb-config:

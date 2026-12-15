@@ -45,7 +45,7 @@ La primera vez tarda unos minutos (descarga de imágenes). Las claves están en 
 |---|---|---|
 | Grafana (paneles en la carpeta "PBL 2") | http://127.0.0.1:3000 | `GRAFANA_USUARIO` / `GRAFANA_CLAVE` de `.env` |
 | InfluxDB | http://127.0.0.1:8086 | `INFLUX_USUARIO` / `INFLUX_CLAVE` |
-| OPC UA | `opc.tcp://127.0.0.1:4840/pasarela/` | sin seguridad todavía (pendiente) |
+| OPC UA | `opc.tcp://127.0.0.1:4840/pasarela/` | con certificado: ver "Conectar un cliente OPC UA" |
 | Modbus TCP | 127.0.0.1:502 | mapa en `config/modbus_mapa.csv` |
 | MQTT | 127.0.0.1:1883 | `pasarela` / `alimentador` con sus claves de `.env` |
 | Salud de la pasarela (JSON) | http://127.0.0.1:8000/salud | |
@@ -63,10 +63,28 @@ reiniciarse (A2, A3, A4). Si el cambio tiene un error, lo registra y sigue con l
 |---|---|
 | `pasarela.ini` | salidas activas y sus opciones, conector de adquisición, tiempo máximo de recepción (D3) |
 | `plcs.csv` | PLC atendidos: estación, plc_id, IP y fichero de variables |
-| `variables/*.txt` | señales que se piden a cada PLC y su periodo (`alias = dirección:tipo = periodo_ms`) |
+| `variables/*.txt` | señales que se piden a cada PLC y su periodo (`alias = dirección:tipo = periodo_ms [unidad]`) |
 | `modbus_mapa.csv` | dirección Modbus de cada señal |
+| `opcua_clientes/` | certificados de los clientes OPC UA admitidos (no se versionan) |
 
 Para añadir una salida nueva (un fichero en `src/outputs/` y su nombre en `activas`): [docs/nueva_salida.md](../docs/nueva_salida.md).
+
+## Conectar un cliente OPC UA
+
+Solo entran los clientes cuyo certificado esté en `config/opcua_clientes/` ([por qué y cómo](../docs/salida_opcua.md#seguridad)).
+Con el cliente de prueba, que crea el suyo la primera vez:
+
+```bash
+alias cliente-opcua='docker compose exec pasarela python tools/opcua/cliente_opcua.py --pki /pki/cliente_prueba'
+cliente-opcua cplab/prensa/fuerza                 # RECHAZADO: BadCertificateUntrusted
+docker compose exec -T pasarela cat /pki/cliente_prueba/cliente.der > config/opcua_clientes/cliente_prueba.der
+cliente-opcua cplab/prensa/fuerza --seguir 5      # ahora sí: valor, unidad, calidad y hora de origen
+```
+
+Con otro cliente (por ejemplo UaExpert): conectarse una vez, ver en `docker compose logs pasarela` su nombre y
+huella, comprobar que es el suyo y admitirlo:
+`docker compose exec -T pasarela cat /pki/opcua/rechazados/<huella>.der > config/opcua_clientes/<nombre>.der`.
+Desde otro equipo, añadir antes la IP de este a `equipos` en `pasarela.ini`.
 
 ## Demostraciones
 
@@ -77,7 +95,7 @@ Ver lo que pasa: `docker compose logs -f pasarela` en otra terminal, y la salud 
 
 ```bash
 # OPC UA
-docker compose exec pasarela uaread -u opc.tcp://127.0.0.1:4840/pasarela/ -n "ns=2;s=cplab/prensa/fuerza"
+docker compose exec pasarela python tools/opcua/cliente_opcua.py --pki /pki/cliente_prueba cplab/prensa/fuerza
 # Modbus: float32 en los registros 3000-3001, palabra alta primero
 docker compose exec pasarela python -c "import sys,struct; sys.path.insert(0,'src/outputs'); import modbus_tcp as m; c=m.ModbusTCP('127.0.0.1',502); c.connect(); r=m.read_holding_register(c,3000,2); print(struct.unpack('>f',struct.pack('>HH',*r))[0])"
 # MQTT (mensaje retenido)
@@ -105,8 +123,8 @@ de 10 en la secuencia (10 perdidos).
 termina el proceso de la pasarela; Docker la vuelve a arrancar y en unos segundos está otra vez "healthy".
 Con el broker caído (`docker compose stop mosquitto`), la salida MQTT guarda en cola y lo envía al volver.
 
-**Escritura rechazada (O1):** cualquier escritura Modbus responde con la excepción 01. OPC UA expone las
-variables como de solo lectura.
+**Escritura rechazada (O1):** cualquier escritura Modbus responde con la excepción 01. En OPC UA,
+`cliente-opcua cplab/prensa/fuerza --escribir 0` responde `BadNotWritable`.
 
 ## Cambiar el simulador por la maqueta real
 
@@ -129,7 +147,6 @@ docker compose down -v && rm .env   # BORRA todos los datos (InfluxDB, Grafana, 
 
 ## Problemas conocidos (pendientes)
 
-- OPC UA sin política de seguridad con certificados, y las señales sin unidad.
 - El alimentador usa el token de administración de InfluxDB: falta crear uno que solo pueda escribir.
 - Grafana usa también el token de administración y falta el usuario de solo lectura del operario.
 - Un datagrama desordenado se cuenta como perdido y duplicado, y `health()` del núcleo da siempre 0 en

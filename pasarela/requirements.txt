@@ -2,3 +2,5 @@
 # Salida MQTT (src/outputs/mqtt.py)
 paho-mqtt==2.1.0
 asyncua==2.2.0
+# Certificados de la salida OPC UA (src/outputs/opcua_seguridad.py)
+cryptography==51.0.1

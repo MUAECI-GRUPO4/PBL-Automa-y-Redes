@@ -56,9 +56,9 @@ def _salida_mqtt(o: dict, _base: str):
                       periodo_salud_s=float(o.get("periodo_salud_s", 5)))
 
 
-def _salida_opcua(o: dict, _base: str):
+def _salida_opcua(o: dict, base: str):
     from outputs.opcua import SalidaOpcua
-    return SalidaOpcua(o)
+    return SalidaOpcua({**o, **{k: _ruta(base, o[k]) for k in ("pki", "clientes") if k in o}})
 
 
 def _salida_modbus(o: dict, base: str):
