@@ -76,6 +76,9 @@ services:
       ot: {ipv4_address: 10.250.0.200}
       it: {}
     ports:
+      # Datagramas de los PLC reales. IP_PLANTA: la de este equipo en la red de los PLC (Ip_pasarela de FB_Telemetria).
+      # Los simulados no pasan por aquí: llegan por la red ot
+      - "${IP_PLANTA:-127.0.0.1}:5000:5000/udp"
       - "${IP_PUBLICADA:-127.0.0.1}:4840:4840"
       - "${IP_PUBLICADA:-127.0.0.1}:502:502"
       - "${IP_PUBLICADA:-127.0.0.1}:8000:8000"
@@ -205,7 +208,10 @@ networks:
     internal: true
     ipam:
       config: [{subnet: 10.250.0.0/24}]
-  it: {}
+  # Rango fijo: si lo elige Docker puede coger 172.21.0.0/16, que es el de los PLC, y dejarían de ser alcanzables
+  it:
+    ipam:
+      config: [{subnet: 10.250.1.0/24}]
 
 volumes:
   mosquitto-datos:
