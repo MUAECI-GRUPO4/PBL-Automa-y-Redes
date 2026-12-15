@@ -28,7 +28,8 @@ echo "Levantando los servicios (la primera vez tarda unos minutos: descarga las 
 if ! docker compose up -d --build --wait --wait-timeout 300; then
   docker compose ps -a
   fallo "algún servicio no ha arrancado. Si dice 'port is already allocated' o 'address already in use', otro programa
-usa ese puerto. Para ver el motivo: docker compose logs <servicio>"
+usa ese puerto. Si dice 'cannot assign requested address', este equipo no tiene la IP de IP_PLANTA o IP_PUBLICADA (.env).
+Para ver el motivo: docker compose logs <servicio>"
 fi
 
 valor() { sed -n "s/^$1=//p" .env | tr -d '\r'; }

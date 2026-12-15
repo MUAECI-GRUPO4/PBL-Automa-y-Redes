@@ -201,6 +201,25 @@ class TestConector(Base):
         self.assertEqual(len(self.de("cplab/out/ib0")), 2)
         self.assertEqual(self.conector.perdidos(), {"out": 2, "backcover": 0})
 
+    def test_plc_reiniciado_se_recupera_enseguida(self):
+        """La secuencia vuelve a 0 con hora nueva: no es un duplicado, aunque no se llegara a 10000 datagramas."""
+        self.assertTrue(esperar(lambda: self.out.subs))
+        ses = next(s for s in self.conector.sesiones.values() if s.estacion == "out")
+        t = int(time.time() * 1000)
+        self.out.enviar(seq=277, marca=t)
+        self.assertTrue(esperar(lambda: ses.paquetes == 1))
+        # un duplicado y un atrasado (misma hora o anterior) se siguen descartando
+        self.out.enviar(seq=277, marca=t)
+        self.out.enviar(seq=270, marca=t - 700)
+        self.assertTrue(esperar(lambda: ses.descartados == 2))
+        self.assertEqual(ses.reinicios, 0)
+        antes = len(self.recibidas)
+        for i in range(3):
+            self.out.enviar(seq=i, marca=t + 5000 + 100 * i)
+        self.assertTrue(esperar(lambda: ses.paquetes == 6))
+        self.assertTrue(esperar(lambda: len(self.recibidas) == antes + 3 * len(self.out.subs)))
+        self.assertEqual((ses.reinicios, ses.descartados, ses.perdidos), (1, 2, 0))
+
     def test_error_de_lectura_repite_el_ultimo_valor_con_bad(self):
         ident_ib0 = [i for i, s in self.out.subs.items() if s[0] == AREA_I][0]
         self.out.enviar(errores={ident_ib0})              # sin valor previo: no se entrega

@@ -131,14 +131,37 @@ Con el broker caído (`docker compose stop mosquitto`), la salida MQTT guarda en
 
 ## Cambiar el simulador por la maqueta real
 
-1. En `.env`: `COMPOSE_PROFILES=` (vacío, sin simuladores) y, si hay variables simbólicas, `PLC_USUARIO` y
-   `PLC_CLAVE` del servidor web de los PLC.
-2. En `config/plcs.csv`: las IP reales y los ficheros de variables de `../config/variables/` (copiarlos a
-   `config/variables/`).
-3. Pendiente para la maqueta: la pasarela tiene que recibir en la IP que tienen configurada los PLC
-   (`Ip_pasarela`, 172.21.0.200) por la tarjeta de la red OT, en el puerto UDP 5000. Se hará con
-   `network_mode: host` o una red `macvlan` sobre esa tarjeta (sin NAT, para conservar la IP de origen de cada
-   PLC).
+Con el equipo en la misma red que los PLC. No hay que tocar código. Desde esta carpeta:
+
+1. **IP del equipo.** Los PLC envían siempre a `172.21.0.200` (`Ip_pasarela` de `FB_Telemetria`): el equipo tiene que
+   tener esa IP, y ningún otro de la red. Para una prueba (se pierde al reiniciar):
+   `sudo ip addr add 172.21.0.200/16 dev <tarjeta>`. Comprobar con `ping 172.21.10.1`.
+2. **Parar el simulador**, antes de tocar `.env`: `docker compose down`.
+3. **`.env`** (lo crea `arrancar.sh` la primera vez; también `bash preparar.sh`):
+   - `COMPOSE_PROFILES=` vacío, sin simuladores.
+   - `IP_PLANTA=172.21.0.200`, donde se reciben los datagramas (UDP 5000).
+   - `IP_PUBLICADA`: `127.0.0.1` si todo se mira desde este equipo; su IP para entrar desde otros.
+   - `PLC_USUARIO` y `PLC_CLAVE` del servidor web de los PLC, solo para las variables por nombre (las de `out`). Sin
+     ellos funcionan las de dirección directa (`IB0`, `DB8.DBB0`...).
+4. **Variables y mapa Modbus reales:**
+   `cp ../config/variables/variables_*.txt config/variables/ && cp ../config/modbus_mapa.csv config/`
+5. **`config/plcs.csv`:** las IP de los PLC. Solo los que ya tengan `FB_Telemetria` cargado:
+   ```
+   estacion,plc_id,ip,variables
+   out,4,172.21.10.1,variables/variables_out.txt
+   backcover,2,172.21.6.1,variables/variables_backcover_db8.txt
+   ```
+6. **Arrancar:** `bash arrancar.sh`. En http://127.0.0.1:8000/salud (o la IP de `IP_PUBLICADA`), cada PLC debe salir
+   con `en_linea: true` y `recibidos` subiendo.
+
+La primera construcción de la imagen necesita internet. Si la red de la planta no lo tiene, ejecutar antes
+`bash arrancar.sh` en otra red.
+
+Si un PLC no aparece en línea: `sudo tcpdump -ni <tarjeta> udp port 5000` debe mostrar un `PS` hacia el PLC cada 2 s y
+sus datagramas de vuelta. Si no hay vuelta, revisar el bloque y su `Ip_pasarela` en TIA Portal.
+
+Probado con PLC simulados en otros equipos (virtuales) con las IP reales; **falta probarlo con los PLC reales**.
+La separación en dos tarjetas, OT e IT (O5), es un paso posterior.
 
 ## Parar, actualizar y empezar de cero
 
