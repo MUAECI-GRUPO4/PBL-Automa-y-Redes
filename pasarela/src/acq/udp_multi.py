@@ -149,6 +149,11 @@ class SesionPlc(Pasarela):
             except RuntimeError:
                 self.pendientes[nombre] = periodo      # simbólica: al cargar el catálogo
 
+    def paths(self) -> set:
+        """Path de todas las señales que se piden, también de las que esperan al catálogo."""
+        with self._lock:
+            return {self.path(n) for n in (*self.subs, *self.pendientes)}
+
     def aplicar_catalogo(self, usuario: str, clave: str) -> int:
         """Carga el catálogo por HTTPS y pide las simbólicas pendientes. Devuelve cuántas entradas tiene."""
         total = self.cargar_catalogo(self.ip, usuario, clave)
