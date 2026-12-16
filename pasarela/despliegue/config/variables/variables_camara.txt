@@ -1,0 +1,74 @@
+# PLC_Camara (172.21.5.1)
+# comunes a las 4 estaciones (CPLabCore): nombres que esperan los paneles de Grafana
+estado/emergencia           = Est_DB_Gestor.Estado_Estacion.Emergencia         = 100
+estado/hay_alarma           = Est_DB_Gestor.Estado_Estacion.App_alarma         = 100
+estado/app_alarma           = Est_DB_Gestor.App_alarma                         = 100
+estado/app_rearme_requerido = Est_DB_Gestor.App_rearme_requerido               = 100
+estado/seta_ok              = Entradas_Basico.Seta_emergencia                  = 100
+estado/modo_auto            = Est_DB_Gestor.Estado_Estacion.Modo_auto          = 200
+estado/manual_activo        = Est_DB_Gestor.Estado_Estacion.Ciclo_manual_activo = 200
+estado/ciclo_auto_activo    = Est_DB_Gestor.Estado_Estacion.Ciclo_auto_activo  = 200
+estado/marcha_permitida     = Est_DB_Gestor.Estado_Estacion.Marcha_permitida   = 200
+estado/palet_en_estacion    = Est_DB_Gestor.Estado_Estacion.Palet_en_estacion  = 100
+estado/etapa_gestion        = Est_DB_Gestor.Etapa_gestion                      = 100
+estado/etapa_cinta          = Est_DB_Gestor.FB3_Cinta_Instance.Etapa_cinta     = 100
+estado/etapa_rfid           = Est_DB_Gestor.FB4_RFID_Instance.Etapa_rfid       = 100
+alarmas/rfid_error          = Est_DB_Gestor.Estado_Estacion.Rfid_error         = 200
+alarmas/rearme_gestion      = Est_DB_Gestor.Estado_Estacion.Rearme_requerido_gestion = 200
+# palet y produccion (DB_Trazabilidad: imagen del tag RFID; Contador_registros suma 1 por palet procesado aqui)
+palet/id                    = DB_Trazabilidad.Id_palet                         = 200
+proceso/cnt_total           = DB_Trazabilidad.Contador_registros               = 500
+proceso/cnt_ok              = DB_Trazabilidad.Acum_ok                          = 500
+proceso/cnt_nok             = DB_Trazabilidad.Acum_nok                         = 500
+proceso/cnt_emergencias     = DB_Trazabilidad.Num_emergencias                  = 500
+palet/receta                = DB_Trazabilidad.Receta                           = 200
+palet/lote                  = DB_Trazabilidad.Lote                             = 500
+palet/calidad               = DB_Trazabilidad.Calidad                          = 200
+palet/estaciones_a_realizar = DB_Trazabilidad.Estaciones_a_realizar            = 200
+palet/estaciones_completadas = DB_Trazabilidad.Estaciones_completadas          = 200
+palet/codigo_rechazo        = DB_Trazabilidad.Codigo_rechazo                   = 200
+palet/valido                = DB_Trazabilidad.Palet_valido                     = 200
+palet/id_fisico             = DB_Trazabilidad.Id_fisico_palet                  = 500
+palet/resultado_camara      = DB_Trazabilidad.Resultado_camara                 = 200
+palet/estado_backcover      = DB_Trazabilidad.Estado_backcover                 = 200
+palet/golpes_pedidos        = DB_Trazabilidad.Golpes_pedidos                   = 200
+palet/golpes_hechos         = DB_Trazabilidad.Golpes_hechos                    = 200
+palet/almacen_destino       = DB_Trazabilidad.Almacen_destino                  = 200
+palet/almacen_depositado    = DB_Trazabilidad.Almacen_depositado               = 200
+# E/S fisicas por byte
+IB0=100
+IB1=100
+QB0=100
+QB1=100
+# E/S bit a bit (panel de entradas y salidas de Grafana)
+es/ready                    = Entradas_APP.Ready                        = 200   # %I0.0
+es/valid                    = Entradas_APP.Valid                        = 200   # %I0.1
+es/boton_marcha             = Entradas_Basico.Boton_marcha              = 200   # %I1.0
+es/boton_paro               = Entradas_Basico.Boton_paro                = 200   # %I1.1
+es/selector_modo            = Entradas_Basico.Selector_modo             = 200   # %I1.2
+es/boton_rearme             = Entradas_Basico.Boton_rearme              = 200   # %I1.3
+es/sensor_ind_bien_pos      = Entradas_Basico.Sensor_ind_bien_pos       = 200   # %I1.4
+es/sensor_palet_izq         = Entradas_Basico.Sensor_palet_izq          = 200   # %I1.6
+es/sensor_palet_dch         = Entradas_Basico.Sensor_palet_dch          = 200   # %I1.7
+es/tag_detectado            = Entradas_RFID.Tag_detectado               = 200   # %I10.5
+es/tag_error                = Entradas_RFID.Tag_error                   = 200   # %I10.6
+es/sensor_ind_0             = Entradas_Stopper.Sensor_ind_0             = 200   # %I42.0
+es/sensor_ind_1             = Entradas_Stopper.Sensor_ind_1             = 200   # %I42.1
+es/sensor_ind_2             = Entradas_Stopper.Sensor_ind_2             = 200   # %I42.2
+es/sensor_ind_3             = Entradas_Stopper.Sensor_ind_3             = 200   # %I42.3
+es/sensor_stopper_abajo     = Entradas_Stopper.Sensor_stopper_abajo     = 200   # %I42.7
+es/trigger                  = Salidas_APP.Trigger                       = 200   # %Q0.0
+es/led_pf1_rojo             = Salidas_APP.LED_PF1_Rojo                  = 200   # %Q0.4
+es/led_pf1_verde            = Salidas_APP.LED_PF1_Verde                 = 200   # %Q0.5
+es/led_pf1_azul             = Salidas_APP.LED_PF1_Azul                  = 200   # %Q0.6
+es/flashing_fl              = Salidas_APP.Flashing_FL                   = 200   # %Q0.7
+es/led_boton_marcha         = Salidas_Basico.Led_boton_marcha           = 200   # %Q1.0
+es/led_boton_rearme         = Salidas_Basico.Led_boton_rearme           = 200   # %Q1.1
+es/led_q1_ciclo_auto        = Salidas_Basico.Led_q1_ciclo_auto          = 200   # %Q1.2
+es/led_q2_emergencia        = Salidas_Basico.Led_q2_emergencia          = 200   # %Q1.3
+es/cinta_dch                = Salidas_Basico.Cinta_dch                  = 200   # %Q1.4
+es/cinta_izq                = Salidas_Basico.Cinta_izq                  = 200   # %Q1.5
+es/cinta_velocidad_baja     = Salidas_Basico.Cinta_velocidad_baja       = 200   # %Q1.6
+es/bajar_stopper            = Salidas_Basico.Bajar_stopper              = 200   # %Q1.7
+es/tag_escribir             = Salidas_RFID.Tag_escribir                 = 200   # %Q10.0
+es/tag_leer                 = Salidas_RFID.Tag_leer                     = 200   # %Q10.1

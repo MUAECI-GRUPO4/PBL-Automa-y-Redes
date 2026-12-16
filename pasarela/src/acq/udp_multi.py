@@ -131,6 +131,8 @@ class SesionPlc(Pasarela):
         self.descartados = 0                       # duplicados o desordenados: no se entregan
         self.no_soportados = 0                     # valores que no son bool, int ni float (char)
         self.ultimo_rx: Optional[int] = None
+        self.reinicios = 0                         # veces que el PLC ha vuelto a empezar la secuencia
+        self._ultima_marca: Optional[int] = None   # hora del PLC más reciente recibida
         if conf.variables:
             self.cargar_variables(conf.variables, periodo_ms)
 
@@ -147,6 +149,11 @@ class SesionPlc(Pasarela):
             except RuntimeError:
                 self.pendientes[nombre] = periodo      # simbólica: al cargar el catálogo
 
+    def paths(self) -> set:
+        """Path de todas las señales que se piden, también de las que esperan al catálogo."""
+        with self._lock:
+            return {self.path(n) for n in (*self.subs, *self.pendientes)}
+
     def aplicar_catalogo(self, usuario: str, clave: str) -> int:
         """Carga el catálogo por HTTPS y pide las simbólicas pendientes. Devuelve cuántas entradas tiene."""
         total = self.cargar_catalogo(self.ip, usuario, clave)
@@ -162,8 +169,26 @@ class SesionPlc(Pasarela):
         with self._lock:
             return peticiones(self.subs.values()) if self.subs else []
 
+    def _detectar_reinicio(self, datagrama: bytes) -> None:
+        """Un PLC que se reinicia empieza la secuencia en 0. `recibir` solo lo reconoce si ya iba por más de 10000;
+        antes daría todo por duplicado hasta alcanzar el número anterior. Se distingue por la hora del PLC: un
+        duplicado o un desordenado nunca la trae más nueva que la última recibida."""
+        leido = leer_datos(datagrama)
+        if not leido:
+            return
+        seq, marca, _ = leido
+        with self._lock:
+            atrasada = self.seq_esperada is not None and 0 < (self.seq_esperada - seq) & 0xFFFFFFFF < 0x80000000
+            if atrasada and self._ultima_marca is not None and marca > self._ultima_marca:
+                log.info("%s: secuencia de %d a %d: el PLC se ha reiniciado", self.estacion, self.seq_esperada, seq)
+                self.reinicios += 1
+                self.seq_esperada = None           # `recibir` empieza de nuevo con este datagrama
+            if self._ultima_marca is None or marca > self._ultima_marca:
+                self._ultima_marca = marca
+
     def procesar(self, datagrama: bytes, ts_rx: int) -> List[Tuple[str, object, str, int]]:
         """'PD' -> [(path, valor, calidad, ts_origin)]. Vacía si el datagrama no vale o es duplicado."""
+        self._detectar_reinicio(datagrama)
         duplicados_antes = self.duplicados
         self.recibir(datagrama)                    # DL: secuencia, pérdidas, duplicados y valores
         if self.duplicados != duplicados_antes:
@@ -200,7 +225,7 @@ class SesionPlc(Pasarela):
     def contadores(self) -> dict:
         with self._lock:
             return {"ip": self.ip, "plc_id": self.plc_id, "paquetes": self.paquetes, "perdidos": self.perdidos,
-                    "duplicados": self.duplicados, "descartados": self.descartados,
+                    "duplicados": self.duplicados, "descartados": self.descartados, "reinicios": self.reinicios,
                     "no_soportados": self.no_soportados, "ranuras": len(self.subs),
                     "pendientes_catalogo": len(self.pendientes), "catalogo": len(self.catalogo),
                     "ultimo_rx": self.ultimo_rx}
