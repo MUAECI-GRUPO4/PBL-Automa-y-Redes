@@ -10,6 +10,7 @@ while True:
     d = json.load(urllib.request.urlopen("http://127.0.0.1:8000/salud", timeout=5))
     plcs = d["adquisicion"]["plcs"]
     listo = all(p["en_linea"] for p in d["plc"].values()) and not any(c["pendientes_catalogo"] for c in plcs.values())
+    listo = listo and not d["errores_salida"]
     if listo or time.monotonic() > fin:
         break
     time.sleep(1)

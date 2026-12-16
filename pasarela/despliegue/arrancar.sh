@@ -35,6 +35,12 @@ poner() {   # poner CLAVE valor: la cambia en .env o la añade si no está
   if grep -q "^$1=" .env; then sed "s|^$1=.*|$1=$2|" .env > .env.tmp && cat .env.tmp > .env && rm .env.tmp
   else printf '%s=%s\n' "$1" "$2" >> .env; fi
 }
+# .env de una versión anterior: se añaden las claves nuevas, sin tocar las que ya hay
+for clave in $(sed -n 's/^\([A-Z_]*\)=CAMBIAR\r*$/\1/p' .env.example); do
+  if ! grep -q "^$clave=" .env; then
+    case "$clave" in MQTT_*) poner "$clave" "$(openssl rand -hex 24)"; echo "Añadida a .env: $clave" ;; esac
+  fi
+done
 anterior="$(valor COMPOSE_PROFILES)"; anterior="${anterior:-maqueta}"
 modo="${modo:-$anterior}"
 # Primero se comprueba: si falta algo, lo que estuviera en marcha sigue
@@ -83,6 +89,7 @@ Todo en marcha ($modo):
   Salud       http://$ip:8000/salud
   OPC UA      opc.tcp://$ip:4840/pasarela/
   Modbus TCP  $ip:502
+  TCP propio  $ip:5050   (cuando tcp esté en [salidas] activas)
   MQTT        $ip:1883
 
   Estado: docker compose ps      Registro: docker compose logs -f pasarela      Parar: docker compose down

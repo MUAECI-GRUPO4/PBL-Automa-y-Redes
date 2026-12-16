@@ -1,21 +1,27 @@
 # Despliegue completo de la pasarela (Docker Compose)
 
-Levanta todo el sistema del PBL 2 en un equipo con Docker, desde cero y con una sola orden: 4 PLC simulados,
-la pasarela (adquisición + núcleo + salidas MQTT, OPC UA y Modbus TCP), el broker Mosquitto, el alimentador
-de InfluxDB, InfluxDB y Grafana con los paneles.
+Levanta todo el sistema del PBL 2 en un equipo con Docker, desde cero y con una sola orden: la pasarela, un contenedor
+por cada salida (OPC UA, Modbus TCP y TCP propio), el broker Mosquitto, el alimentador, InfluxDB y Grafana con los
+paneles. Con los PLC reales o con 4 simulados.
 
 ```
-  red OT (interna, 10.250.0.0/24)            red IT
-  plc-sim-camara    10.250.0.11 ─┐
-  plc-sim-backcover 10.250.0.12 ─┤ UDP 5000                ┌─► mosquitto :1883 ─► alimentador ─► influxdb :8086 ─► grafana :3000
-  plc-sim-prensa    10.250.0.13 ─┼──────────► pasarela ────┼─► OPC UA    :4840
-  plc-sim-out       10.250.0.14 ─┘            10.250.0.200 └─► Modbus TCP :502        salud: :8000/salud
+  PLC ──UDP 5000──► pasarela ───────► mosquitto :1883 ──cplab/#──► alimentador ─► influxdb :8086 ─► grafana :3000
+                    adquisición,          │
+                    núcleo y salida       │ bus/#
+                    MQTT                  ├─► salida-opcua  :4840
+                    salud: :8000/salud    ├─► salida-modbus :502
+                                          └─► salida-tcp    :5050
 ```
 
-- Solo la pasarela está en las dos redes. La red OT es `internal`: los PLC no llegan a la red IT ni a
-  Internet, y desde la red IT no se llega a los PLC (O5).
-- Una sola imagen (`pbl2-pasarela`, `../Dockerfile`) para la pasarela, el alimentador y los simuladores.
-- Reutiliza sin copiarlos `../deploy/mqtt/mosquitto.conf` y `acl` (tarea 2.6), y la fuente de datos y los
+- **Un contenedor por salida.** El núcleo publica en el broker, en los topics internos `bus/#`, y cada salida tiene una
+  copia del núcleo alimentada desde ahí ([src/core/bus.py](../src/core/bus.py)). Si una salida falla, las demás siguen.
+- **La salida MQTT pública** (`cplab/#`) sigue dentro de la pasarela: así, con el broker caído guarda los cambios en cola
+  y los envía al volver. Su servidor, Mosquitto, sí es un contenedor aparte.
+- **Si cae el broker o la pasarela**, las demás salidas pasan sus valores a calidad mala en unos 3 s y se recuperan solas.
+- Cada salida entra en el broker con su usuario y solo puede escribir su propio estado (`mosquitto/acl`, O1).
+- La red de los PLC simulados es `internal`: no llegan a la red IT ni a Internet, ni al revés.
+- Una sola imagen (`pbl2-pasarela`, `../Dockerfile`) para la pasarela, las salidas, el alimentador y los simuladores.
+- Reutiliza sin copiarlos `../deploy/mqtt/mosquitto.conf` (tarea 2.6), y la fuente de datos y los
   paneles de `../deploy/grafana` (tareas 2.9 y 2.10).
 - Todos los servicios tienen `restart: unless-stopped`: vuelven solos tras un fallo o un reinicio del equipo
   (si Docker arranca con el sistema: `sudo systemctl enable docker`).
@@ -24,7 +30,7 @@ de InfluxDB, InfluxDB y Grafana con los paneles.
 
 - Linux con Docker Engine y el plugin Compose (probado con Docker 29 y Compose 2.40 en Ubuntu 26.04).
 - `bash` y `openssl` (para generar las claves).
-- Libres en el equipo los puertos 502, 1883, 3000, 4840, 8000 y 8086.
+- Libres en el equipo los puertos 502, 1883, 3000, 4840, 5050, 8000 y 8086.
 
 En Ubuntu: `sudo apt install docker.io docker-compose-v2 && sudo usermod -aG docker $USER` y volver a iniciar
 sesión.
@@ -50,6 +56,7 @@ estado: `docker compose ps` (todos "Up"; pasarela, mosquitto, influxdb y grafana
 | InfluxDB | http://127.0.0.1:8086 | `INFLUX_USUARIO` / `INFLUX_CLAVE` |
 | OPC UA | `opc.tcp://127.0.0.1:4840/pasarela/` | con certificado: ver "Conectar un cliente OPC UA" |
 | Modbus TCP | 127.0.0.1:502 | mapa en `config/modbus_mapa_<entorno>.csv` |
+| TCP propio | 127.0.0.1:5050 | cuando `tcp` esté en `activas` (tarea 2.8, PR #10) |
 | MQTT | 127.0.0.1:1883 | `pasarela` / `alimentador` con sus claves de `.env` |
 | Salud de la pasarela (JSON) | http://127.0.0.1:8000/salud | |
 
@@ -78,15 +85,15 @@ Solo entran los clientes cuyo certificado esté en `config/opcua_clientes/` ([po
 Con el cliente de prueba, que crea el suyo la primera vez:
 
 ```bash
-alias cliente-opcua='docker compose exec pasarela python tools/opcua/cliente_opcua.py --pki /pki/cliente_prueba'
+alias cliente-opcua='docker compose exec salida-opcua python tools/opcua/cliente_opcua.py --pki /pki/cliente_prueba'
 cliente-opcua cplab/prensa/fuerza                 # RECHAZADO: BadCertificateUntrusted
-docker compose exec -T pasarela cat /pki/cliente_prueba/cliente.der > config/opcua_clientes/cliente_prueba.der
+docker compose exec -T salida-opcua cat /pki/cliente_prueba/cliente.der > config/opcua_clientes/cliente_prueba.der
 cliente-opcua cplab/prensa/fuerza --seguir 5      # ahora sí: valor, unidad, calidad y hora de origen
 ```
 
 Con otro cliente (por ejemplo UaExpert): conectarse una vez, ver en `docker compose logs pasarela` su nombre y
 huella, comprobar que es el suyo y admitirlo:
-`docker compose exec -T pasarela cat /pki/opcua/rechazados/<huella>.der > config/opcua_clientes/<nombre>.der`.
+`docker compose exec -T salida-opcua cat /pki/opcua/rechazados/<huella>.der > config/opcua_clientes/<nombre>.der`.
 Desde otro equipo, añadir antes la IP de este a `equipos` en `pasarela.ini`.
 
 ## Demostraciones
@@ -98,9 +105,9 @@ Ver lo que pasa: `docker compose logs -f pasarela` en otra terminal, y la salud 
 
 ```bash
 # OPC UA
-docker compose exec pasarela python tools/opcua/cliente_opcua.py --pki /pki/cliente_prueba cplab/prensa/fuerza
+docker compose exec salida-opcua python tools/opcua/cliente_opcua.py --pki /pki/cliente_prueba cplab/prensa/fuerza
 # Modbus: float32 en los registros 3000-3001, palabra alta primero
-docker compose exec pasarela python -c "import sys,struct; sys.path.insert(0,'src/outputs'); import modbus_tcp as m; c=m.ModbusTCP('127.0.0.1',502); c.connect(); r=m.read_holding_register(c,3000,2); print(struct.unpack('>f',struct.pack('>HH',*r))[0])"
+docker compose exec salida-modbus python -c "import sys,struct; sys.path.insert(0,'src/outputs'); import modbus_tcp as m; c=m.ModbusTCP('127.0.0.1',502); c.connect(); r=m.read_holding_register(c,3000,2); print(struct.unpack('>f',struct.pack('>HH',*r))[0])"
 # MQTT (mensaje retenido)
 docker compose exec mosquitto sh -c 'mosquitto_sub -u alimentador -P "$MQTT_CLAVE_ALIMENTADOR" -t cplab/prensa/fuerza -C 1 -v'
 ```
@@ -121,6 +128,10 @@ También vale `docker compose stop plc-sim-out` (PLC apagado) y `docker compose 
 `SIM_DESORDEN=0.05` en `.env` y `docker compose up -d`. Los contadores por PLC están en `/salud`
 (`adquisicion.plcs.<estación>`) y en los paneles. `docker compose kill -s SIGUSR2 plc-sim-out` provoca un salto
 de 10 en la secuencia (10 perdidos).
+
+**Una salida falla y las demás siguen (A1, §7.2):** `docker compose kill salida-opcua`: Modbus y MQTT siguen, y
+`bash estado.sh` dice cuál falta. Vuelve con `docker compose start salida-opcua`. Si lo que falla es su proceso
+(`docker compose exec salida-modbus python -c "import os; os.kill(1, 15)"`), la levanta Docker sola.
 
 **Recuperación tras un fallo (§7.2):** `docker compose exec pasarela python -c "import os; os.kill(1, 15)"`
 termina el proceso de la pasarela; Docker la vuelve a arrancar y en unos segundos está otra vez "healthy".
@@ -183,7 +194,5 @@ docker compose down -v && rm .env   # BORRA todos los datos (InfluxDB, Grafana, 
 - Un datagrama desordenado se cuenta como perdido y duplicado, y `health()` del núcleo da siempre 0 en
   `duplicados` y `desordenados` (D2).
 - El tiempo máximo de recepción es uno para todas las señales, no uno por señal (D3).
-- Las salidas escuchan en todas las interfaces de la pasarela, también en la OT: deberían escuchar solo en
-  la IT (O6).
-- Falta la salida TCP con protocolo propio y el diseño por servicios (un contenedor por salida) para
-  compararlo con este.
+- Falta activar la salida TCP: su contenedor está preparado y se pone en marcha con `tcp` en `activas` cuando se fusione
+  la tarea 2.8 (PR #10).

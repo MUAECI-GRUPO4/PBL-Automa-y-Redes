@@ -1,0 +1,43 @@
+# Copia ampliada de ../../deploy/mqtt/acl con los usuarios del bus interno.
+# Qué puede hacer cada usuario. Sin usuario no se entra (allow_anonymous false en mosquitto.conf).
+# Lo que no aparece aquí está prohibido: el broker lo ignora sin avisar al cliente.
+
+# La salida MQTT de la pasarela: solo publica
+user pasarela
+topic write cplab/#
+topic write pasarela/#
+
+# El alimentador de InfluxDB: solo lee
+user alimentador
+topic read cplab/#
+topic read pasarela/#
+
+# --- Bus interno de la pasarela (src/core/bus.py): del núcleo a las salidas que corren en otro contenedor ---
+# La pasarela publica el núcleo y lee el estado de cada salida
+user pasarela
+topic write bus/senal/#
+topic write bus/latido
+topic write bus/estado
+topic read bus/salida/+
+
+# Cada salida lee el núcleo y solo puede escribir su propio estado: no puede hacerse pasar por la pasarela (O1)
+user opcua
+topic read bus/senal/#
+topic read bus/latido
+topic read bus/estado
+topic write bus/salida/opcua
+topic write pasarela/salud/salida/opcua
+
+user modbus
+topic read bus/senal/#
+topic read bus/latido
+topic read bus/estado
+topic write bus/salida/modbus
+topic write pasarela/salud/salida/modbus
+
+user tcp
+topic read bus/senal/#
+topic read bus/latido
+topic read bus/estado
+topic write bus/salida/tcp
+topic write pasarela/salud/salida/tcp
