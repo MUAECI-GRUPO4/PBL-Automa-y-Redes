@@ -37,7 +37,7 @@ Desde esta carpeta (`pasarela/despliegue`), una sola orden:
 bash arrancar.sh
 ```
 
-Comprueba Docker, crea las claves la primera vez (`.env`, que no se versiona), construye la imagen, levanta todos los
+La primera vez arranca con los PLC simulados; con los reales, `bash arrancar.sh maqueta` (más abajo). Comprueba Docker, crea las claves la primera vez (`.env`, que no se versiona), construye la imagen, levanta todos los
 servicios, espera a que estén listos y muestra las direcciones con el usuario y la clave de Grafana. La primera vez
 tarda unos minutos, por la descarga de imágenes. Se puede repetir sin perder datos.
 
@@ -49,7 +49,7 @@ estado: `docker compose ps` (todos "Up"; pasarela, mosquitto, influxdb y grafana
 | Grafana (paneles en la carpeta "PBL 2") | http://127.0.0.1:3000 | `GRAFANA_USUARIO` / `GRAFANA_CLAVE` de `.env` |
 | InfluxDB | http://127.0.0.1:8086 | `INFLUX_USUARIO` / `INFLUX_CLAVE` |
 | OPC UA | `opc.tcp://127.0.0.1:4840/pasarela/` | con certificado: ver "Conectar un cliente OPC UA" |
-| Modbus TCP | 127.0.0.1:502 | mapa en `config/modbus_mapa.csv` |
+| Modbus TCP | 127.0.0.1:502 | mapa en `config/modbus_mapa_<entorno>.csv` |
 | MQTT | 127.0.0.1:1883 | `pasarela` / `alimentador` con sus claves de `.env` |
 | Salud de la pasarela (JSON) | http://127.0.0.1:8000/salud | |
 
@@ -59,15 +59,15 @@ Los puertos se publican solo en 127.0.0.1. Para que los vean otros equipos de la
 ## Configuración (`config/`)
 
 Toda la configuración está en `config/`, montada en el contenedor de la pasarela. **Se puede editar con el
-sistema en marcha**: la pasarela revisa los ficheros cada 2 s y aplica solo lo que ha cambiado, sin
+sistema en marcha** (`<entorno>` es `simulacion` o `maqueta`): la pasarela revisa los ficheros cada 2 s y aplica solo lo que ha cambiado, sin
 reiniciarse (A2, A3, A4). Si el cambio tiene un error, lo registra y sigue con la configuración anterior.
 
 | Fichero | Qué define |
 |---|---|
 | `pasarela.ini` | salidas activas y sus opciones, conector de adquisición, tiempo máximo de recepción (D3) |
-| `plcs.csv` | PLC atendidos: estación, plc_id, IP y fichero de variables |
+| `plcs_<entorno>.csv` | PLC atendidos: estación, plc_id, IP y fichero de variables |
 | `variables/*.txt` | señales que se piden a cada PLC y su periodo (`alias = dirección:tipo = periodo_ms [unidad]`) |
-| `modbus_mapa.csv` | dirección Modbus de cada señal |
+| `modbus_mapa_<entorno>.csv` | dirección Modbus de cada señal |
 | `opcua_clientes/` | certificados de los clientes OPC UA admitidos (no se versionan) |
 
 Para añadir una salida nueva (un fichero en `src/outputs/` y su nombre en `activas`): [docs/nueva_salida.md](../docs/nueva_salida.md).
@@ -109,7 +109,7 @@ docker compose exec mosquitto sh -c 'mosquitto_sub -u alimentador -P "$MQTT_CLAV
 guardar. En el log sale `salida modbus desactivada` y deja de estar en `salidas_activas` de `/salud`.
 Volver a ponerla la arranca otra vez.
 
-**Quitar o añadir un PLC en directo (A2):** comentar (con `#`) la línea de `prensa` en `config/plcs.csv`.
+**Quitar o añadir un PLC en directo (A2):** comentar (con `#`) la línea de `prensa` en `config/plcs_simulacion.csv`.
 Sus señales desaparecen del núcleo y la pasarela descarta y cuenta lo que siga llegando de esa IP
 (`rechazados_ip`). Descomentarla lo vuelve a añadir.
 
@@ -129,45 +129,50 @@ Con el broker caído (`docker compose stop mosquitto`), la salida MQTT guarda en
 **Escritura rechazada (O1):** cualquier escritura Modbus responde con la excepción 01. En OPC UA,
 `cliente-opcua cplab/prensa/fuerza --escribir 0` responde `BadNotWritable`.
 
-## Cambiar el simulador por la maqueta real
+## Con la maqueta real
 
-Con el equipo en la misma red que los PLC. No hay que tocar código. Desde esta carpeta:
+Preparar el equipo **una vez**:
 
-1. **IP del equipo.** Los PLC envían siempre a `172.21.0.200` (`Ip_pasarela` de `FB_Telemetria`): el equipo tiene que
-   tener esa IP, y ningún otro de la red. Para una prueba (se pierde al reiniciar):
-   `sudo ip addr add 172.21.0.200/16 dev <tarjeta>`. Comprobar con `ping 172.21.10.1`.
-2. **Parar el simulador**, antes de tocar `.env`: `docker compose down`.
-3. **`.env`** (lo crea `arrancar.sh` la primera vez; también `bash preparar.sh`):
-   - `COMPOSE_PROFILES=` vacío, sin simuladores.
-   - `IP_PLANTA=172.21.0.200`, donde se reciben los datagramas (UDP 5000).
-   - `IP_PUBLICADA`: `127.0.0.1` si todo se mira desde este equipo; su IP para entrar desde otros.
-   - `PLC_USUARIO` y `PLC_CLAVE` del servidor web de los PLC, solo para las variables por nombre (las de `out`). Sin
-     ellos funcionan las de dirección directa (`IB0`, `DB8.DBB0`...).
-4. **Variables y mapa Modbus reales:**
-   `cp ../config/variables/variables_*.txt config/variables/ && cp ../config/modbus_mapa.csv config/`
-5. **`config/plcs.csv`:** las IP de los PLC. Solo los que ya tengan `FB_Telemetria` cargado:
-   ```
-   estacion,plc_id,ip,variables
-   out,4,172.21.10.1,variables/variables_out.txt
-   backcover,2,172.21.6.1,variables/variables_backcover_db8.txt
-   ```
-6. **Arrancar:** `bash arrancar.sh`. En http://127.0.0.1:8000/salud (o la IP de `IP_PUBLICADA`), cada PLC debe salir
-   con `en_linea: true` y `recibidos` subiendo.
+1. **IP `172.21.0.200`** en la tarjeta de la red de los PLC: es a la que envían (`Ip_pasarela` de `FB_Telemetria`) y
+   ningún otro equipo puede tenerla. Para que siga tras reiniciar, con NetworkManager:
+   `sudo nmcli con mod "<conexión>" +ipv4.addresses 172.21.0.200/16 && sudo nmcli con up "<conexión>"`
+   (conexiones: `nmcli con`). Para una prueba suelta: `sudo ip addr add 172.21.0.200/16 dev <tarjeta>`.
+2. **`.env`**: `bash preparar.sh` si aún no existe, y rellenar `PLC_USUARIO` y `PLC_CLAVE` (servidor web de los PLC,
+   usuario de solo lectura). Si un PLC tiene otros, `PLC_USUARIO_<ESTACION>` necesita añadirse también en `compose.yml`.
+3. **Imagen construida con internet.** Si la red de la planta no lo tiene, ejecutar antes `bash arrancar.sh simulacion`
+   en otra red.
+4. **Hora de los PLC** (recomendado; si no, los datos se guardan con la hora de cada PLC): servidor NTP, aparte de este
+   proyecto, `cd ../deploy/ntp && docker compose up -d`. Ver [docs/servidor_ntp.md](../docs/servidor_ntp.md).
 
-La primera construcción de la imagen necesita internet. Si la red de la planta no lo tiene, ejecutar antes
-`bash arrancar.sh` en otra red.
+Y arrancar, siempre con la misma orden:
 
-Si un PLC no aparece en línea: `sudo tcpdump -ni <tarjeta> udp port 5000` debe mostrar un `PS` hacia el PLC cada 2 s y
+```bash
+bash arrancar.sh maqueta
+```
+
+Comprueba la IP y las claves, para el simulador si estaba en marcha y acaba con una tabla de los PLC: los 4 en línea y
+ninguna señal sin resolver. Para volver a verla: `bash estado.sh`. Para volver al simulador: `bash arrancar.sh simulacion`.
+
+| Fichero de `config/` | Maqueta | Simulación |
+|---|---|---|
+| PLC e IP | `plcs_maqueta.csv` | `plcs_simulacion.csv` |
+| Variables | `variables/variables_<estación>.txt` | `variables/sim_<estación>.txt` |
+| Tabla Modbus | `modbus_mapa_maqueta.csv` | `modbus_mapa_simulacion.csv` |
+
+Al añadir una variable a un PLC, añadirla también a la tabla Modbus si se quiere leer por ahí.
+
+Si un PLC sale sin conexión: `sudo tcpdump -ni <tarjeta> udp port 5000` debe mostrar un `PS` hacia el PLC cada 2 s y
 sus datagramas de vuelta. Si no hay vuelta, revisar el bloque y su `Ip_pasarela` en TIA Portal.
 
-Probado con PLC simulados en otros equipos (virtuales) con las IP reales; **falta probarlo con los PLC reales**.
-La separación en dos tarjetas, OT e IT (O5), es un paso posterior.
+Los 4 PLC reales, con estas IP y variables, se probaron el 15/12/2026 (rama `pbl2/despliegue-maqueta-pruebas`): 0
+datagramas perdidos. **`arrancar.sh maqueta` y la tabla Modbus nueva están sin probar con ellos.** La separación en dos
+tarjetas, OT e IT (O5), es un paso posterior.
 
 ## Parar, actualizar y empezar de cero
 
 ```bash
 docker compose down              # para y borra los contenedores (los datos siguen en los volúmenes)
-docker compose up -d --build     # tras cambiar el código: reconstruye la imagen y reinicia lo que cambie
+bash arrancar.sh                 # tras actualizar con git pull: reconstruye la imagen y reinicia lo que cambie
 docker compose down -v && rm .env   # BORRA todos los datos (InfluxDB, Grafana, broker) y las claves
 ```
 

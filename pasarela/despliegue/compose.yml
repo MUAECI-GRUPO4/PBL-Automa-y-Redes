@@ -31,8 +31,8 @@ x-plc-sim: &plc-sim
 
 services:
   # ------------------------------------------------------------------ campo (OT)
-  # PLC simulados con el protocolo de FB_Telemetria. Para la maqueta real se quita el perfil "simulacion"
-  # (COMPOSE_PROFILES en .env) y se cambia config/plcs.csv. Nada más (A2).
+  # PLC simulados con el protocolo de FB_Telemetria. Solo con el perfil "simulacion" (COMPOSE_PROFILES en .env).
+  # Para la maqueta real: bash arrancar.sh maqueta. Solo cambia la configuración, no el código (A2).
   plc-sim-camara:
     <<: *plc-sim
     environment: {SIM_VARIABLES: /config/variables/sim_camara.txt, SIM_PASARELA: "10.250.0.200:5000",
@@ -64,9 +64,11 @@ services:
     build: ..
     command: ["python", "src/servicio.py", "--config", "/config/pasarela.ini"]
     environment:
+      # Elige plcs_<entorno>.csv y modbus_mapa_<entorno>.csv. Perfil vacío = maqueta
+      ENTORNO: "${COMPOSE_PROFILES:-maqueta}"
       MQTT_HOST: mosquitto
       MQTT_CLAVE: "${MQTT_CLAVE_PASARELA:?falta en .env}"
-      # Solo hacen falta con variables simbólicas de los PLC reales (catálogo por HTTPS)
+      # Servidor web de los PLC reales: de su catálogo salen las direcciones de las variables por nombre
       PLC_USUARIO: "${PLC_USUARIO:-}"
       PLC_CLAVE: "${PLC_CLAVE:-}"
     volumes:

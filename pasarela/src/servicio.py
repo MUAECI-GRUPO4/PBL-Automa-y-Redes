@@ -212,6 +212,8 @@ class Servicio:
     # --- ciclo de vida ---
     def arrancar(self) -> None:
         conf = leer_config(self.ruta_ini, estricta=False)    # sin INI o sin PLC válidos no hay nada que arrancar
+        # antes de arrancar nada: un cambio hecho mientras arrancan las salidas también se aplica
+        self._vista = huella(ficheros_vigilados(self.ruta_ini, conf))
         logging.getLogger().setLevel(conf["log_level"])
         self.nucleo = Nucleo(tiempo_max_ms=conf["tiempo_max_ms"], perdidos=self._perdidos)
         self.nucleo.start()
@@ -221,7 +223,7 @@ class Servicio:
         log.info("servicio en marcha: salud en http://0.0.0.0:%d/salud", conf["puerto_salud"])
 
     def ejecutar(self) -> None:
-        vista = huella(ficheros_vigilados(self.ruta_ini, self.conf))
+        vista = self._vista
         while not self._parar.wait(self.conf["revisar_s"] if self.conf else 2):
             ahora = huella(ficheros_vigilados(self.ruta_ini, self.conf))
             if ahora == vista:
@@ -283,6 +285,8 @@ class Servicio:
         self._clave_adq = clave
         for estacion in antes - ahora:
             olvidar_estacion(self.nucleo, estacion)
+        for ses in nuevo.sesiones.values():         # señales quitadas o renombradas: no pueden quedar en alarma
+            olvidar_senales(self.nucleo, ses.estacion, conservar=ses.paths())
         for c in conf["confs_plc"]:
             declarar_plc(self.nucleo, c.estacion, c.plc_id)
         if antes:
@@ -368,6 +372,18 @@ def olvidar_estacion(nucleo: Nucleo, estacion: str) -> None:
         nucleo._plc_id.pop(estacion, None)
         nucleo._recibidos.pop(estacion, None)
     log.info("señales de %s olvidadas", estacion)
+
+
+def olvidar_senales(nucleo: Nucleo, estacion: str, conservar: set) -> None:
+    """Borra del núcleo las señales de `estacion` que ya no se piden al PLC. Mismo aviso que olvidar_estacion."""
+    with nucleo._lock:
+        sobran = [p for p in nucleo._ultimo if estacion_de(p) == estacion and p not in conservar]
+        for p in sobran:
+            for d in (nucleo._ultimo, nucleo._intervalo, nucleo._maximo):
+                d.pop(p, None)
+            nucleo._caducadas.discard(p)
+    if sobran:
+        log.info("%s: %d señales que ya no se piden, olvidadas", estacion, len(sobran))
 
 
 def declarar_plc(nucleo: Nucleo, estacion: str, plc_id: int) -> None:

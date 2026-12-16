@@ -137,6 +137,29 @@ class PruebaServicio(unittest.TestCase):
         paradas = sys.modules["outputs.t_lenta"].S.paradas
         self.assertTrue(esperar(lambda: paradas), "quedaría funcionando sin que nadie la controle")
 
+    def test_senal_quitada_en_directo_no_queda_en_alarma(self):
+        variables, plcs = (os.path.join(self.tmp.name, n) for n in ("vars.txt", "plcs.csv"))
+        with open(plcs, encoding="utf-8") as f:
+            original = f.read()
+
+        def restaurar():
+            with open(plcs, "w", encoding="utf-8") as f:
+                f.write(original)
+        self.addCleanup(restaurar)
+        with open(variables, "w", encoding="utf-8") as f:
+            f.write("queda = IB0 = 100\nsobra = IB1 = 100\n")
+        with open(plcs, "w", encoding="utf-8") as f:
+            f.write("a,1,127.0.0.9,vars.txt\n")
+        s = self.arrancar()
+        t = ahora_ms()
+        for p in ("cplab/a/queda", "cplab/a/sobra"):
+            s.nucleo.ingest(Signal(p, 1, t, t, "GOOD", "", 1))
+        with open(variables, "w", encoding="utf-8") as f:
+            f.write("queda = IB0 = 100\n")
+        self.assertTrue(esperar(lambda: set(s.nucleo.snapshot()) == {"cplab/a/queda"}))
+        self.assertTrue(esperar(lambda: self.salud(s)["alarmas"], 4))    # la que queda sí avisa: ya no llega
+        self.assertNotIn("sobra", [a["senal"] for a in self.salud(s)["alarmas"]])
+
     def test_parar_mientras_una_salida_arranca_no_espera_el_limite(self):
         parar = threading.Event()
         threading.Timer(0.2, parar.set).start()

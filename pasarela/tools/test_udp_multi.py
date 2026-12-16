@@ -192,8 +192,8 @@ class TestConector(Base):
             intruso.cerrar()
 
     def test_duplicado_se_descarta_y_hueco_se_cuenta(self):
-        self.out.enviar(seq=10)
-        self.out.enviar(seq=10)          # duplicado
+        t = self.out.enviar(seq=10)
+        self.out.enviar(seq=10, marca=t)  # duplicado: el mismo datagrama, con la misma hora
         self.out.enviar(seq=13)          # faltan 11 y 12
         self.assertTrue(esperar(lambda: self.conector.contadores()["plcs"]["out"]["paquetes"] == 3))
         c = self.conector.contadores()["plcs"]["out"]
