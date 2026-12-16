@@ -118,7 +118,6 @@ services:
     ports:
       - "${IP_PUBLICADA:-127.0.0.1}:502:502"
 
-  # En espera hasta que `tcp` esté en [salidas] activas (tarea 2.8, PR #10)
   salida-tcp:
     <<: *salida
     command: ["python", "src/servicio_salida.py", "tcp", "--config", "/config/pasarela.ini"]

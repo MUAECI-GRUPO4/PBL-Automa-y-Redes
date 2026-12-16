@@ -79,7 +79,7 @@ def _salida_modbus(o: dict, base: str):
 
 
 def _salida_tcp(o: dict, _base: str):
-    from outputs.tcp import SalidaTcp            # tarea 2.8 (PR #10)
+    from outputs.tcp import SalidaTcp
     return SalidaTcp(o)
 
 

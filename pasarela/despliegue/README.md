@@ -56,7 +56,7 @@ estado: `docker compose ps` (todos "Up"; pasarela, mosquitto, influxdb y grafana
 | InfluxDB | http://127.0.0.1:8086 | `INFLUX_USUARIO` / `INFLUX_CLAVE` |
 | OPC UA | `opc.tcp://127.0.0.1:4840/pasarela/` | con certificado: ver "Conectar un cliente OPC UA" |
 | Modbus TCP | 127.0.0.1:502 | mapa en `config/modbus_mapa_<entorno>.csv` |
-| TCP propio | 127.0.0.1:5050 | cuando `tcp` esté en `activas` (tarea 2.8, PR #10) |
+| TCP propio | 127.0.0.1:5050 | probar: `docker compose exec salida-tcp python tools/tcp/cliente.py list cplab/` |
 | MQTT | 127.0.0.1:1883 | `pasarela` / `alimentador` con sus claves de `.env` |
 | Salud de la pasarela (JSON) | http://127.0.0.1:8000/salud | |
 
@@ -187,6 +187,19 @@ bash arrancar.sh                 # tras actualizar con git pull: reconstruye la 
 docker compose down -v && rm .env   # BORRA todos los datos (InfluxDB, Grafana, broker) y las claves
 ```
 
+## Qué pasa con el histórico si algo se para
+
+| Parado | Quién guarda los datos | Límite |
+|---|---|---|
+| Mosquitto | la salida MQTT de la pasarela, en memoria | 50 000 mensajes |
+| Alimentador | Mosquitto, en su cola para el alimentador | 100 000 mensajes, 1 día |
+| InfluxDB | el alimentador, en memoria | 200 000 líneas |
+
+Al volver se envía todo con su marca de tiempo original. Comprobado con paradas de 30 s de cada uno: no faltan datos.
+**Sí se pierde** lo que está en memoria si, durante la parada, se reinicia también quien lo guarda (la pasarela con el
+broker caído, o el alimentador con InfluxDB caído), y lo que pase del límite. Con la pasarela parada no se recibe nada:
+los PLC envían por UDP y no repiten.
+
 ## Problemas conocidos (pendientes)
 
 - El alimentador usa el token de administración de InfluxDB: falta crear uno que solo pueda escribir.
@@ -194,5 +207,3 @@ docker compose down -v && rm .env   # BORRA todos los datos (InfluxDB, Grafana, 
 - Un datagrama desordenado se cuenta como perdido y duplicado, y `health()` del núcleo da siempre 0 en
   `duplicados` y `desordenados` (D2).
 - El tiempo máximo de recepción es uno para todas las señales, no uno por señal (D3).
-- Falta activar la salida TCP: su contenedor está preparado y se pone en marcha con `tcp` en `activas` cuando se fusione
-  la tarea 2.8 (PR #10).

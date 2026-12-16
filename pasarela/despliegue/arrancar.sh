@@ -89,7 +89,7 @@ Todo en marcha ($modo):
   Salud       http://$ip:8000/salud
   OPC UA      opc.tcp://$ip:4840/pasarela/
   Modbus TCP  $ip:502
-  TCP propio  $ip:5050   (cuando tcp esté en [salidas] activas)
+  TCP propio  $ip:5050
   MQTT        $ip:1883
 
   Estado: docker compose ps      Registro: docker compose logs -f pasarela      Parar: docker compose down
