@@ -1,0 +1,7 @@
+# PLC reales de la maqueta: `bash arrancar.sh maqueta` (formato de ../config/plcs.csv). IP comprobadas el 15/12/2026.
+# Se puede editar con el servicio en marcha: el cambio se aplica en unos segundos (A2).
+estacion,plc_id,ip,variables
+camara,1,172.21.5.1,variables/variables_camara.txt
+backcover,2,172.21.6.1,variables/variables_backcover.txt
+prensa,3,172.21.7.1,variables/variables_prensa.txt
+out,4,172.21.10.1,variables/variables_out.txt
