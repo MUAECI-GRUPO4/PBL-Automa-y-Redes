@@ -36,7 +36,7 @@ from acq.puente_nucleo import (PUERTO, PUERTO_WEB, NucleoPuente, PuenteNucleo,  
 
 log = logging.getLogger("pasarela")
 
-SALIDAS = ("mqtt",)   # las que existen hoy; añadir aquí "opcua", "modbus"...
+SALIDAS = ("mqtt", "tcp")   # las que existen hoy; añadir aquí "opcua", "modbus"...
 
 
 def argumentos(argv=None):
@@ -53,6 +53,9 @@ def argumentos(argv=None):
     g.add_argument("--broker", default="127.0.0.1")
     g.add_argument("--puerto-mqtt", type=int, default=1883)
     g.add_argument("--usuario", default="pasarela")
+    g = ap.add_argument_group("salida tcp propia (docs/salida_tcp.md)")
+    g.add_argument("--bind-tcp", default="0.0.0.0", help="interfaz donde escucha (la de la red IT, O5)")
+    g.add_argument("--puerto-tcp", type=int, default=5050)
     a = ap.parse_args(argv)
     a.salidas = [s.strip() for s in a.salidas.split(",") if s.strip()]
     desconocidas = [s for s in a.salidas if s not in SALIDAS]
@@ -70,6 +73,9 @@ def crear_salida(nombre: str, a):
             sys.exit("Falta la variable de entorno MQTT_CLAVE (clave del usuario de Mosquitto).")
         return SalidaMqtt(host=a.broker, puerto=a.puerto_mqtt, usuario=a.usuario, clave=clave,
                           id_cliente=f"pasarela-{a.estacion}")
+    if nombre == "tcp":
+        from outputs.tcp import SalidaTcp
+        return SalidaTcp({"bind": a.bind_tcp, "port": str(a.puerto_tcp)})
     raise ValueError(nombre)
 
 

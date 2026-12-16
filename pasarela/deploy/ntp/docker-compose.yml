@@ -1,0 +1,11 @@
+# Servidor NTP de la planta (docs/servidor_ntp.md). Uso: docker compose up -d
+name: pbl2-ntp
+
+services:
+  ntp:
+    image: python:3.12.16-alpine3.25
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - "./servidor_ntp.py:/servidor_ntp.py:ro"
+    command: ["python", "-u", "/servidor_ntp.py"]

@@ -78,8 +78,8 @@ En `salidas` aparecen los contadores del buzón de cada salida por su `nombre` (
 
 1. **Una clase en `src/outputs/<protocolo>.py` con `start(core)` y `stop()`.** Solo importa `core.nucleo`
    (si le hace falta) y su librería de protocolo; nada de la entrada ni de `tools/telemetria/servidor.py`.
-2. **Modelo de lectura:** `buzon()` + `sacar()` en su propio hilo (OPC UA, TCP); `subscribe(cb)` (MQTT); o
-   `get()` / `snapshot()` cuando un cliente pregunta (Modbus).
+2. **Modelo de lectura:** `buzon()` + `sacar()` en su propio hilo (OPC UA); `subscribe(cb)` (MQTT); o
+   `get()` / `snapshot()` cuando un cliente pregunta (Modbus, TCP propio: ver `docs/salida_tcp.md` §5).
 3. **En `start()`, primero el buzón y después `snapshot()`** para el estado inicial. En ese orden no se pierde
    ningún cambio que ocurra entre medias. Si el mismo `path` llega por los dos lados, gana el de `ts_rx` mayor.
 4. **No modifica la `Signal`**: la traduce dentro de la propia salida.
