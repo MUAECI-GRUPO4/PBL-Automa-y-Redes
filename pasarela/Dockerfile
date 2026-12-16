@@ -12,9 +12,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY src/ src/
 COPY tools/telemetria/servidor.py tools/telemetria/
 COPY tools/simulador_plc.py tools/
+COPY tools/opcua/cliente_opcua.py tools/opcua/
+COPY tools/tcp/cliente.py tools/tcp/
 
 # Sin root dentro del contenedor. Docker permite abrir 502 sin root (ip_unprivileged_port_start=0).
-RUN useradd --system --no-create-home pasarela
+# /pki: claves que crea la pasarela; es un volumen, y hereda de aquí el dueño y los permisos.
+RUN useradd --system --no-create-home pasarela && install -d -o pasarela -m 700 /pki
 USER pasarela
 
 CMD ["python", "src/servicio.py", "--config", "/config/pasarela.ini"]

@@ -7,4 +7,4 @@ QB1=100
 etapa_app = DB20.DBW0:int = 100
 palets_en_cinta = DB20.DBW2:int = 500
 modo_auto = DB20.DBX4.0 = 200
-tiempo_ciclo = DB20.DBD6:real = 500
+tiempo_ciclo = DB20.DBD6:real = 500 [s]

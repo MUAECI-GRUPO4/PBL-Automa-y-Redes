@@ -23,7 +23,8 @@ La lista de PLC está en un CSV (`cargar_plcs()`), por ejemplo config/plcs.csv:
     out,4,172.21.10.1,variables/variables_out.txt
 
 `variables` es un fichero con una variable por línea, con el formato de puente_nucleo: "Nombre",
-"Nombre=periodo_ms" o "alias = Nombre = periodo_ms". Las direcciones directas (IB0, DB8.DBB0) se piden al
+"Nombre=periodo_ms" o "alias = Nombre = periodo_ms", y al final, si la señal la tiene, su unidad entre corchetes:
+"fuerza = DB40.DBD0:real = 50 [kN]". La unidad va en Signal.unit y la aprovecha cada salida. Las direcciones directas (IB0, DB8.DBB0) se piden al
 arrancar; los nombres simbólicos, cuando se carga el catálogo del PLC por HTTPS (credenciales en el entorno:
 PLC_USUARIO y PLC_CLAVE, o PLC_USUARIO_<ESTACION> y PLC_CLAVE_<ESTACION> para un PLC concreto).
 
@@ -64,20 +65,30 @@ def path_de(estacion: str, nombre: str) -> str:
     return f"{PLANTA}/{estacion}/{senal}"
 
 
-def leer_variables(ruta: str, periodo: int) -> List[Tuple[Optional[str], str, int]]:
-    """(alias o None, nombre, periodo_ms) por línea, con el formato de los ficheros --subs de puente_nucleo."""
+def separar_unidad(linea: str) -> Tuple[str, str]:
+    """'fuerza = DB40.DBD0:real = 50 [kN]' -> ('fuerza = DB40.DBD0:real = 50', 'kN'). Sin corchetes, unidad ''."""
+    if linea.endswith("]") and "[" in linea:
+        resto, _, unidad = linea[:-1].rpartition("[")
+        return resto.strip(), unidad.strip()
+    return linea, ""
+
+
+def leer_variables(ruta: str, periodo: int) -> List[Tuple[Optional[str], str, int, str]]:
+    """(alias o None, nombre, periodo_ms, unidad) por línea. Es el formato de los ficheros --subs de puente_nucleo
+    más la unidad opcional entre corchetes."""
     filas = []
     with open(ruta, encoding="utf-8") as f:
         for n, linea in enumerate(f, 1):
             linea = linea.split("#", 1)[0].strip()
             if not linea:
                 continue
+            linea, unidad = separar_unidad(linea)
             partes = [p.strip() for p in linea.split("=")]
             if len(partes) > 3:
                 raise ValueError(f"{ruta}:{n}: línea no válida: {linea!r}")
             alias = partes.pop(0) if len(partes) == 3 else None
             nombre, per = partes[0], (partes[1] if len(partes) == 2 else "")
-            filas.append((alias, nombre, int(per) if per else periodo))
+            filas.append((alias, nombre, int(per) if per else periodo, unidad))
     return filas
 
 
@@ -126,6 +137,7 @@ class SesionPlc(Pasarela):
         super().__init__(ip=conf.ip, puerto=puerto)
         self.estacion, self.plc_id = conf.estacion, conf.plc_id
         self.alias: Dict[str, str] = {}
+        self.unidades: Dict[str, str] = {}         # path -> unidad
         self.pendientes: Dict[str, int] = {}       # simbólicas a la espera del catálogo
         self._ultimo: Dict[str, object] = {}       # path -> último valor bueno (para repetirlo con BAD)
         self.descartados = 0                       # duplicados o desordenados: no se entregan
@@ -141,9 +153,11 @@ class SesionPlc(Pasarela):
         return path_de(self.estacion, alias or nombre)
 
     def cargar_variables(self, ruta: str, periodo_ms: int) -> None:
-        for alias, nombre, periodo in leer_variables(ruta, periodo_ms):
+        for alias, nombre, periodo, unidad in leer_variables(ruta, periodo_ms):
             if alias:
                 self.alias[nombre] = alias
+            if unidad:
+                self.unidades[self.path(nombre)] = unidad
             try:
                 self.poner(nombre, periodo)            # dirección directa: ya
             except RuntimeError:
@@ -367,7 +381,8 @@ class ConectorUdpMulti:
             return
         for path, valor, calidad, ts_origin in senales:
             try:
-                self._sink(self.signal_cls(path, valor, ts_origin, ts_rx, calidad, "", ses.plc_id))
+                self._sink(self.signal_cls(path, valor, ts_origin, ts_rx, calidad, ses.unidades.get(path, ""),
+                                           ses.plc_id))
             except Exception:
                 with self._lock:
                     self.errores_sink += 1

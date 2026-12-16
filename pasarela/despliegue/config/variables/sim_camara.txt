@@ -1,6 +1,6 @@
-# PLC simulado de la estación cámara (tools/simulador_plc.py). alias = dirección:tipo = periodo_ms
+# PLC simulado de la estación cámara (tools/simulador_plc.py). alias = dirección:tipo = periodo_ms [unidad]
 # Solo direcciones directas: el simulador no tiene catálogo por HTTPS.
 piezas_ok = DB30.DBD0:dint = 500
 piezas_nok = DB30.DBD4:dint = 500
-calidad_ultima = DB30.DBD8:real = 200
+calidad_ultima = DB30.DBD8:real = 200 [%]
 iluminacion = DB30.DBX12.0 = 200

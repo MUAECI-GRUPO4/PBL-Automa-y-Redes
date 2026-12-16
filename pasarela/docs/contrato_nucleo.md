@@ -148,6 +148,12 @@ Para añadir una salida: su clase en `src/outputs/`, su nombre en `SALIDAS` y su
 `src/main.py`. La entrada y el núcleo no se tocan. Hoy la entrada atiende **1 PLC por instancia**; el conector de
 los 4 PLC por un solo socket queda pendiente (tarea 2.3).
 
+### Salidas en otro contenedor
+
+En `despliegue/`, el programa es `src/servicio.py` y cada salida de `[salidas] en_contenedor` corre en su contenedor con
+`src/servicio_salida.py`. Recibe un `NucleoRemoto` (`src/core/bus.py`), con la interfaz del apartado 3, alimentado por los
+topics internos `bus/#` de Mosquitto. El contrato y el código de las salidas no cambian.
+
 ## 8. Entorno
 
 - **Python:** el núcleo y la salida MQTT funcionan desde 3.7. En el PC del laboratorio se usa el Python 3.14 del

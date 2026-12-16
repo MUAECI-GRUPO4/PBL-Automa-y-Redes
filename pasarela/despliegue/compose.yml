@@ -1,11 +1,13 @@
-# Sistema completo del PBL 2 en un solo proyecto de Compose (diseño "monolito": una pasarela con todo dentro).
+# Sistema completo del PBL 2 en un solo proyecto de Compose, con un contenedor por salida.
 #
-#   red OT (interna)                       red IT
-#   plc-sim-* ──UDP 5000──► pasarela ──┬──► mosquitto ──► alimentador ──► influxdb ──► grafana
-#   10.250.0.11..14         10.250.0.200├──► OPC UA 4840 ┐
-#                                       └──► Modbus 502  ┴─ publicados en IP_PUBLICADA para los clientes IT
+#   PLC ──UDP 5000──► pasarela ─────────► mosquitto ──cplab/#──► alimentador ─► influxdb ─► grafana
+#   (reales o          adquisición,        (broker)
+#    plc-sim-*)        núcleo y salida        │ bus/#  (bus interno, src/core/bus.py)
+#                      MQTT                   ├─► salida-opcua   ──► 4840
+#                                             ├─► salida-modbus  ──► 502
+#                                             └─► salida-tcp     ──► 5050
 #
-# Uso: bash preparar.sh && docker compose up -d --build      Instrucciones completas en README.md.
+# Uso: bash arrancar.sh maqueta | simulacion      Instrucciones completas en README.md.
 # Las claves vienen de .env (no se versiona); si falta una, Compose se detiene con el nombre de la que falta.
 
 name: pbl2
@@ -65,7 +67,7 @@ services:
     command: ["python", "src/servicio.py", "--config", "/config/pasarela.ini"]
     environment:
       # Elige plcs_<entorno>.csv y modbus_mapa_<entorno>.csv. Perfil vacío = maqueta
-      ENTORNO: "${COMPOSE_PROFILES:-maqueta}"
+      ENTORNO: &entorno "${COMPOSE_PROFILES:-maqueta}"
       MQTT_HOST: mosquitto
       MQTT_CLAVE: "${MQTT_CLAVE_PASARELA:?falta en .env}"
       # Servidor web de los PLC reales: de su catálogo salen las direcciones de las variables por nombre
@@ -81,26 +83,60 @@ services:
       # Datagramas de los PLC reales. IP_PLANTA: la de este equipo en la red de los PLC (Ip_pasarela de FB_Telemetria).
       # Los simulados no pasan por aquí: llegan por la red ot
       - "${IP_PLANTA:-127.0.0.1}:5000:5000/udp"
-      - "${IP_PUBLICADA:-127.0.0.1}:4840:4840"
-      - "${IP_PUBLICADA:-127.0.0.1}:502:502"
       - "${IP_PUBLICADA:-127.0.0.1}:8000:8000"
     depends_on:
       mosquitto: {condition: service_healthy}
-    healthcheck:
+    healthcheck: &salud
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/salud', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 15s
 
+  # ------------------------------------------------------------------ salidas, una por contenedor
+  # Para añadir otra: copiar un bloque, y su usuario en el broker (docs/nueva_salida.md)
+  salida-opcua: &salida
+    <<: [*comun, *imagen]
+    command: ["python", "src/servicio_salida.py", "opcua", "--config", "/config/pasarela.ini"]
+    environment: {ENTORNO: *entorno, MQTT_HOST: mosquitto, MQTT_CLAVE: "${MQTT_CLAVE_OPCUA:?falta en .env}"}
+    volumes:
+      - "./config:/config:ro"
+      # Clave privada y certificado del servidor OPC UA: los crea la salida la primera vez. Solo los ve este contenedor
+      - "opcua-pki:/pki"
+    networks: [it]
+    ports:
+      - "${IP_PUBLICADA:-127.0.0.1}:4840:4840"
+    depends_on:
+      pasarela: {condition: service_healthy}
+    healthcheck: *salud
+
+  salida-modbus:
+    <<: *salida
+    command: ["python", "src/servicio_salida.py", "modbus", "--config", "/config/pasarela.ini"]
+    environment: {ENTORNO: *entorno, MQTT_HOST: mosquitto, MQTT_CLAVE: "${MQTT_CLAVE_MODBUS:?falta en .env}"}
+    volumes: ["./config:/config:ro"]
+    ports:
+      - "${IP_PUBLICADA:-127.0.0.1}:502:502"
+
+  salida-tcp:
+    <<: *salida
+    command: ["python", "src/servicio_salida.py", "tcp", "--config", "/config/pasarela.ini"]
+    environment: {ENTORNO: *entorno, MQTT_HOST: mosquitto, MQTT_CLAVE: "${MQTT_CLAVE_TCP:?falta en .env}"}
+    volumes: ["./config:/config:ro"]
+    ports:
+      - "${IP_PUBLICADA:-127.0.0.1}:5050:5050"
+
   # ------------------------------------------------------------------ sistemas IT
-  # Broker de la tarea 2.6: mismos mosquitto.conf y acl que deploy/mqtt (no se duplican)
+  # Broker de la tarea 2.6, con su mosquitto.conf. Además lleva el bus interno: el acl tiene un usuario por salida
   mosquitto:
     <<: *comun
     image: eclipse-mosquitto:2.0.20
     environment:
       MQTT_CLAVE_PASARELA: "${MQTT_CLAVE_PASARELA:?falta en .env}"
       MQTT_CLAVE_ALIMENTADOR: "${MQTT_CLAVE_ALIMENTADOR:?falta en .env}"
+      MQTT_CLAVE_OPCUA: "${MQTT_CLAVE_OPCUA:?falta en .env}"
+      MQTT_CLAVE_MODBUS: "${MQTT_CLAVE_MODBUS:?falta en .env}"
+      MQTT_CLAVE_TCP: "${MQTT_CLAVE_TCP:?falta en .env}"
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -109,13 +145,16 @@ services:
         rm -f "$$f"
         mosquitto_passwd -c -b "$$f" pasarela "$$MQTT_CLAVE_PASARELA"
         mosquitto_passwd -b "$$f" alimentador "$$MQTT_CLAVE_ALIMENTADOR"
+        mosquitto_passwd -b "$$f" opcua "$$MQTT_CLAVE_OPCUA"
+        mosquitto_passwd -b "$$f" modbus "$$MQTT_CLAVE_MODBUS"
+        mosquitto_passwd -b "$$f" tcp "$$MQTT_CLAVE_TCP"
         cp /mosquitto/config/acl.origen /mosquitto/data/acl
         chown mosquitto:mosquitto "$$f" /mosquitto/data/acl
         chmod 0600 "$$f" /mosquitto/data/acl
         exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
     volumes:
       - "../deploy/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"
-      - "../deploy/mqtt/acl:/mosquitto/config/acl.origen:ro"
+      - "./mosquitto/acl:/mosquitto/config/acl.origen:ro"
       - "mosquitto-datos:/mosquitto/data"
     networks: [it]
     ports:
@@ -216,6 +255,7 @@ networks:
       config: [{subnet: 10.250.1.0/24}]
 
 volumes:
+  opcua-pki:
   mosquitto-datos:
   influxdb-datos:
   influxdb-config:

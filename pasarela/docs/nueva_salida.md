@@ -31,8 +31,14 @@ encuentra la salida por su nombre (A3). Las reglas que debe cumplir están en
    puerto = 5020
    ```
    Con la pasarela en marcha, el cambio se aplica en 2 s (en el log: `salida <nombre> activa`).
-4. **Publicar su puerto** en `despliegue/compose.yml`, en el servicio `pasarela`:
-   `- "${IP_PUBLICADA:-127.0.0.1}:5020:5020"`.
+4. **Darle su contenedor**, en `despliegue/`. `tools/test_despliegue.py` comprueba que no falte nada:
+   - `config/pasarela.ini`: su nombre también en `en_contenedor`.
+   - `compose.yml`: copiar el bloque `salida-modbus` como `salida-<nombre>`, con su puerto y `MQTT_CLAVE_<NOMBRE>`. En
+     `mosquitto`, esa variable y una línea `mosquitto_passwd` más.
+   - `mosquitto/acl`: copiar el bloque `user modbus` con su nombre.
+   - `.env.example`: `MQTT_CLAVE_<NOMBRE>=CAMBIAR` (`arrancar.sh` crea la clave).
+
+   Sin `en_contenedor` corre dentro de la pasarela: basta con publicar allí su puerto.
 5. **Pruebas:** un `tools/test_salida_<nombre>.py` como `tools/test_salida_base.py` (núcleo real, señales con
    `ingest()`, un cliente del protocolo). Casos mínimos en [contrato_nucleo.md §9](contrato_nucleo.md).
 
@@ -61,18 +67,22 @@ BAD nunca se presenta como un valor bueno (regla 5).
 
 ## Si la salida falla
 
-Todas las salidas comparten el proceso de la pasarela. Qué pasa con las demás si una tiene un error:
+Cada salida corre en su contenedor (`src/servicio_salida.py`): **un error suyo no afecta a la pasarela ni a las demás**,
+tampoco si termina el proceso o se queda en un bucle.
 
-| Error en la salida | Al activarla en directo | Ya activa al arrancar la pasarela |
-|---|---|---|
-| De sintaxis, o falta una librería | cambio rechazado: sigue la configuración anterior | esa salida fuera, las demás arrancan |
-| Al arrancar, o no termina de arrancar | esa salida fuera, las demás siguen | igual |
-| Al tratar los datos, o se queda colgada | las demás siguen | igual |
-| Bucle sin fin | las demás siguen, más lentas. Para quitarla del todo hay que reiniciar | igual |
-| Termina el proceso (`os._exit`, fallo de una librería en C, memoria agotada) | **caen todas**; Docker reinicia la pasarela | igual, y se repite hasta quitarla de `activas` |
+| Error en la salida | Qué pasa |
+|---|---|
+| No se puede cargar, falla al arrancar o no termina de arrancar | el proceso acaba y Docker lo reintenta, con esperas crecientes |
+| Configuración nueva no válida, en directo | igual: se recupera sola al corregirla |
+| Al tratar los datos | se registra, se cuenta en `errores` y sigue |
+| Termina el proceso | Docker la vuelve a arrancar |
 
-El motivo está en `errores_salida` (o `error_config`) de `/salud` y en el registro. Lo comprueba
-`tools/test_servicio.py`. Una salida que quedó fuera se vuelve a intentar con el siguiente cambio de configuración.
+El motivo está en `errores_salida` de `/salud` de la pasarela, en `bash estado.sh` y en
+`docker compose logs salida-<nombre>`.
+
+Las salidas que corren dentro de la pasarela (la de MQTT, o cualquiera sin `en_contenedor`) comparten su proceso: un
+error al cargarla, al arrancar o al tratar datos la deja fuera y las demás siguen (`tools/test_servicio.py`), pero si
+termina el proceso caen todas.
 
 ## Probarla con datos
 
@@ -80,8 +90,11 @@ Con el sistema levantado (`despliegue/README.md`) hay 4 PLC simulados con 20 se�
 `cplab/prensa/fuerza` (real que cambia cada 50 ms) o `cplab/out/modo_auto` (bool). Para provocar calidad mala:
 `docker compose kill -s SIGUSR1 plc-sim-out` (pausa el PLC simulado; la misma orden lo reanuda).
 
-## En el diseño por servicios
+## De dónde salen los datos en su contenedor
 
-En el diseño con un contenedor por salida (perfil `servicios`, pendiente), cada salida se ejecutará en su propio
-contenedor con un núcleo alimentado desde el broker y con la misma interfaz. Una salida hecha con esta base
-funcionará allí sin cambiar nada.
+`start(core)` recibe un `NucleoRemoto` (`src/core/bus.py`), con la misma interfaz que el núcleo: el código de la salida es
+el mismo en los dos casos. Los datos llegan por el broker (`bus/#`). Diferencias que conviene saber:
+
+- Si se pierde la pasarela o el broker, en unos 3 s todas las señales pasan a BAD; al volver se recuperan solas.
+- Mientras el broker está caído no se guardan los cambios intermedios: al volver llega el último valor de cada señal.
+- `health()` trae el estado de los PLC y las alarmas, pero no los tiempos de recepción de cada señal.

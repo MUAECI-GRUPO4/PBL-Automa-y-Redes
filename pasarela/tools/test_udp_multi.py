@@ -290,10 +290,11 @@ class TestConfig(unittest.TestCase):
                 ConectorUdpMulti(malos, credenciales={})
 
     def test_fichero_de_variables(self):
-        f = fichero("# x\nIB0\nDB8.DBB0=200\nmarcha = DB8.DBX2.1 = \nnivel = DB_App.Nivel = 500\n")
+        f = fichero("# x\nIB0\nDB8.DBB0=200\nmarcha = DB8.DBX2.1 = \nnivel = DB_App.Nivel = 500 [mm] # y\nMW4 [°C]\n")
         try:
-            self.assertEqual(leer_variables(f, 100), [(None, "IB0", 100), (None, "DB8.DBB0", 200),
-                                                      ("marcha", "DB8.DBX2.1", 100), ("nivel", "DB_App.Nivel", 500)])
+            self.assertEqual(leer_variables(f, 100), [(None, "IB0", 100, ""), (None, "DB8.DBB0", 200, ""),
+                                                      ("marcha", "DB8.DBX2.1", 100, ""),
+                                                      ("nivel", "DB_App.Nivel", 500, "mm"), (None, "MW4", 100, "°C")])
         finally:
             os.unlink(f)
 
